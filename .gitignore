@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+*.spec
+
+# Databases & Secrets
+*.db
+*.sqlite3
+.env
+
+# Node / Capacitor / Android
+node_modules/
+www/
+android/
+ios/
+*.apk
+*.aab
+*.exe
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

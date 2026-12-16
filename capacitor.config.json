@@ -1,0 +1,12 @@
+{
+  "appId": "com.nexorapos.dawakhana",
+  "appName": "Nexora POS",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "nexora-pos-dawakhana",
+  "version": "2.6.0",
+  "description": "PansaarPOS — Herbal & Unani Dawakhana Management System (Capacitor Android Packaging)",
+  "private": true,
+  "scripts": {
+    "prepare-www": "node scripts/prepare_www.js",
+    "cap:sync": "npm run prepare-www && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
