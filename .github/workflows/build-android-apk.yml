@@ -23,10 +23,7 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Set up Gradle (with wrapper cache & retries)
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Install npm dependencies
@@ -53,23 +50,19 @@ jobs:
       - name: Set custom Nexora POS launcher icon
         run: |
           for dir in android/app/src/main/res/mipmap-*; do
-            if [ -d "$dir" ]; then
-              cp frontend/logo.jpg "$dir/ic_launcher.png" || true
-              cp frontend/logo.jpg "$dir/ic_launcher_round.png" || true
+            if [ -d "$dir" ] && [ -f "frontend/logo.png" ]; then
+              cp frontend/logo.png "$dir/ic_launcher.png" || true
+              cp frontend/logo.png "$dir/ic_launcher_round.png" || true
             fi
           done
 
       - name: Build Debug APK with Gradle
         working-directory: android
         env:
-          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000 -Xmx2048m"
+          GRADLE_OPTS: "-Djava.net.preferIPv4Stack=true -Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000 -Xmx2048m"
         run: |
           chmod +x gradlew
-          for i in 1 2 3; do
-            ./gradlew assembleDebug --no-daemon && break
-            echo "Gradle attempt $i failed, retrying in 10s..."
-            sleep 10
-          done
+          ./gradlew assembleDebug --no-daemon || (sleep 10 && ./gradlew assembleDebug --no-daemon) || (sleep 10 && ./gradlew assembleDebug --no-daemon)
 
       - name: Rename and stage APK
         run: |
