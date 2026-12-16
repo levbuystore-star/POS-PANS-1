@@ -23,6 +23,12 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle (with wrapper cache & retries)
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Install npm dependencies
         run: npm install
 
@@ -55,9 +61,15 @@ jobs:
 
       - name: Build Debug APK with Gradle
         working-directory: android
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000 -Xmx2048m"
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && break
+            echo "Gradle attempt $i failed, retrying in 10s..."
+            sleep 10
+          done
 
       - name: Rename and stage APK
         run: |
