@@ -17,20 +17,20 @@ from backend.models import (
 
 def seed_database(db: Session) -> None:
     # 1. Seed Branches
-    main_branch = db.query(Branch).filter(Branch.name == "Main Pansaar Store & Dawakhana").first()
+    main_branch = db.query(Branch).filter(Branch.name == "Main Herbal Store & Apothecary").first()
     if not main_branch:
         main_branch = Branch(
-            name="Main Pansaar Store & Dawakhana",
+            name="Main Herbal Store & Apothecary",
             address="Main Bazar, Near Ghanta Ghar, Lahore",
             phone="0300-1234567",
             tax_number="NTN-PANSAAR-001",
         )
         db.add(main_branch)
 
-    godown_branch = db.query(Branch).filter(Branch.name == "Akbari Godown / Bulk Herbal Store").first()
+    godown_branch = db.query(Branch).filter(Branch.name == "Central Warehouse / Bulk Herbal Store").first()
     if not godown_branch:
         godown_branch = Branch(
-            name="Akbari Godown / Bulk Herbal Store",
+            name="Central Warehouse / Bulk Herbal Store",
             address="Akbari Mandi Wholesale Herbs Market, Lahore",
             phone="0301-7654321",
             tax_number="NTN-PANSAAR-002",
@@ -42,8 +42,8 @@ def seed_database(db: Session) -> None:
 
     # 2. Seed Users (admin/admin123, manager/mgr123, cashier/cash123)
     default_users = [
-        ("admin", "Hakeem Admin Owner", "admin123", "admin", main_branch.id),
-        ("manager", "Tariq Dawakhana Manager", "mgr123", "manager", main_branch.id),
+        ("admin", "Store Admin Owner", "admin123", "admin", main_branch.id),
+        ("manager", "Tariq Operations Manager", "mgr123", "manager", main_branch.id),
         ("cashier", "Bilal Counter Cashier", "cash123", "cashier", main_branch.id),
     ]
     for username, full_name, pwd, role, b_id in default_users:
@@ -73,7 +73,7 @@ def seed_database(db: Session) -> None:
                 "sku": "PNS-KLJ-001",
                 "barcode": "896100100101",
                 "name": "Kalonji (Black Seed)",
-                "urdu_name": "کلونجی",
+                "urdu_name": "",
                 "alias_names": "kalonji,black seed,nigella sativa,kala dana,habbatul barakah",
                 "category": "Seeds & Tukhm",
                 "item_type": "loose_weight",
@@ -94,7 +94,7 @@ def seed_database(db: Session) -> None:
                 "sku": "PNS-ASG-002",
                 "barcode": "896100100102",
                 "name": "Asgandh Nagori (Ashwagandha)",
-                "urdu_name": "اسگندھ ناگوری",
+                "urdu_name": "",
                 "alias_names": "asgandh,ashwagandha,withania somnifera,nagori root,taqat booti",
                 "category": "Jari Booti (Herbs)",
                 "item_type": "loose_weight",
@@ -115,7 +115,7 @@ def seed_database(db: Session) -> None:
                 "sku": "PNS-ZAF-003",
                 "barcode": "896100100103",
                 "name": "Irani Zafran (Saffron)",
-                "urdu_name": "ایرانی زعفران",
+                "urdu_name": "",
                 "alias_names": "zafran,saffron,kesar,irani zafran,super negin",
                 "category": "Spices & Masalay",
                 "item_type": "tola_precious",
@@ -136,7 +136,7 @@ def seed_database(db: Session) -> None:
                 "sku": "PNS-HNY-004",
                 "barcode": "896100100104",
                 "name": "Pure Sidr Honey (Beri Shehad)",
-                "urdu_name": "بیری شہد",
+                "urdu_name": "",
                 "alias_names": "shehad,shahad,beri honey,sidr honey,khalis shehad",
                 "category": "Honey & Murabba",
                 "item_type": "loose_weight",
@@ -157,7 +157,7 @@ def seed_database(db: Session) -> None:
                 "sku": "PNS-RBS-005",
                 "barcode": "896100100105",
                 "name": "Roghan Badam Shirin 120ml",
-                "urdu_name": "روغن بادام شیریں",
+                "urdu_name": "",
                 "alias_names": "roghan badam,almond oil,sweet almond oil,hamdard oil",
                 "category": "Roghan & Oils",
                 "item_type": "packed_unit",
@@ -178,7 +178,7 @@ def seed_database(db: Session) -> None:
                 "sku": "PNS-BDM-006",
                 "barcode": "896100100106",
                 "name": "Kagzi Badam Giri (Almond Kernels)",
-                "urdu_name": "بادام گری",
+                "urdu_name": "",
                 "alias_names": "badam,almond,badam giri,kagzi badam,dry fruit",
                 "category": "Dry Fruits & Nuts",
                 "item_type": "loose_weight",
@@ -199,7 +199,7 @@ def seed_database(db: Session) -> None:
                 "sku": "PNS-BZR-007",
                 "barcode": "896100100107",
                 "name": "Hamdard Sharbat Bazoori Motadil",
-                "urdu_name": "شربت بزوری معتدل",
+                "urdu_name": "",
                 "alias_names": "sharbat bazoori,bazoori,hamdard sharbat,jigar garmi,unani syrup",
                 "category": "Unani Medicines",
                 "item_type": "packed_unit",
@@ -220,7 +220,7 @@ def seed_database(db: Session) -> None:
                 "sku": "PNS-ISB-008",
                 "barcode": "896100100108",
                 "name": "Isabgol Husk",
-                "urdu_name": "چھلکا اسپغول",
+                "urdu_name": "",
                 "alias_names": "isabgol,ispaghol,psyllium husk,chilka ispaghol,hazma",
                 "category": "Jari Booti (Herbs)",
                 "item_type": "loose_weight",
@@ -261,11 +261,11 @@ def seed_database(db: Session) -> None:
         if kalonji and isabgol:
             n1 = NuskhaTemplate(
                 code="NSK-HZM-01",
-                name="Hazma & Gas Safuf",
-                urdu_name="ہاضمہ و گیس سفوف",
+                name="Digestive & Gas Relief Powder",
+                urdu_name="",
                 category="Safuf",
                 default_mixing_fee=100.0,
-                instructions="1 chammach neem garam pani ke sath khane ke baad subah o shaam.",
+                instructions="Take 1 teaspoon with lukewarm water twice daily after meals.",
                 is_active=True,
             )
             db.add(n1)
@@ -292,11 +292,11 @@ def seed_database(db: Session) -> None:
         if asgandh and honey and badam and zafran:
             n2 = NuskhaTemplate(
                 code="NSK-TQT-02",
-                name="Taqat & Immunity Herbal Mix",
-                urdu_name="طاقت و قوت مدافعت ہربل مکس",
+                name="Vitality & Immunity Herbal Blend",
+                urdu_name="",
                 category="Majoon",
                 default_mixing_fee=250.0,
-                instructions="1 chota chammach subah nahar munh neem garam doodh ke sath.",
+                instructions="Take 1 small teaspoon every morning with warm milk.",
                 is_active=True,
             )
             db.add(n2)
@@ -360,7 +360,7 @@ def seed_database(db: Session) -> None:
                     khata_balance=3200.0,
                 ),
                 Customer(
-                    name="Hakeem Tariq Mahmood (Shifa Dawakhana)",
+                    name="Dr. Tariq Mahmood (Herbal Clinic Wholesale)",
                     phone="0321-8899001",
                     address="Ichhra Bazar, Lahore",
                     customer_type="Hakeem_Wholesale",
@@ -397,11 +397,11 @@ def seed_database(db: Session) -> None:
     if db.query(StoreSetting).count() == 0:
         db.add(
             StoreSetting(
-                shop_name="Main Pansaar Store & Dawakhana",
-                shop_urdu_name="پنسار سٹور اینڈ دواخانہ",
+                shop_name="Main Herbal Store & Apothecary",
+                shop_urdu_name="",
                 shop_address="Main Bazar, Near Ghanta Ghar, Lahore",
                 shop_phone="0300-1234567",
-                receipt_footer="Shukriya! Allah aapko shifa ata farmaye.",
+                receipt_footer="Thank you for your business! Wishing you good health.",
                 slow_stock_days=30,
             )
         )

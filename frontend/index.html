@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Nexora POS — Herbal &amp; Dawakhana Edition v2.6</title>
+  <title>Nexora POS — Herbal &amp; Wellness Edition v2.6</title>
   <link rel="icon" type="image/jpeg" href="/static/logo.jpg" />
   <link rel="stylesheet" href="/static/style.css" />
 </head>
@@ -15,7 +15,7 @@
         <img src="/static/logo.jpg" alt="Nexora POS Logo" class="brand-emblem-img" />
         <div>
           <h1>Nexora POS</h1>
-          <p class="subtitle">Herbal &amp; Unani Dawakhana Edition v2.6</p>
+          <p class="subtitle">Herbal &amp; Wellness Edition v2.6</p>
         </div>
       </div>
       <form id="login-form">
@@ -63,7 +63,7 @@
     <nav class="tab-nav no-print" id="tab-nav">
       <button class="tab-btn active" data-tab="pos" data-roles="admin,manager,cashier">⚖️ POS Billing</button>
       <button class="tab-btn" data-tab="inventory" data-roles="admin,manager">🌿 Herbal Inventory</button>
-      <button class="tab-btn" data-tab="nuskhas" data-roles="admin,manager">📜 Nuskha / Formulas</button>
+      <button class="tab-btn" data-tab="nuskhas" data-roles="admin,manager">📜 Formulas &amp; Blends</button>
       <button class="tab-btn" data-tab="purchases" data-roles="admin,manager">📦 Purchases &amp; Suppliers</button>
       <button class="tab-btn" data-tab="branches" data-roles="admin,manager">🏪 Branches &amp; Transfers</button>
       <button class="tab-btn" data-tab="customers" data-roles="admin,manager,cashier">📒 Customers &amp; Khata</button>
@@ -84,7 +84,7 @@
               <input
                 type="text"
                 id="pos-search-input"
-                placeholder="Scan Barcode / SKU / English, Roman Urdu, Urdu (کلونجی) or Alias... [F2]"
+                placeholder="Scan Barcode / SKU / Product Name, Botanical Name or Alias... [F2]"
                 autocomplete="off"
               />
               <button class="btn btn-gold" id="open-nuskha-pos-btn" title="Shortcut: F6">📜 Add Nuskha / Mix [F6]</button>
@@ -106,7 +106,7 @@
             <div class="cart-items" id="pos-cart-items"></div>
             <div class="cart-controls">
               <div class="control-row">
-                <label for="pos-grinding-fee">Grinding / Pisaai Fee (Rs.)</label>
+                <label for="pos-grinding-fee">Grinding / Mixing Fee (Rs.)</label>
                 <input type="number" id="pos-grinding-fee" value="0" min="0" step="10" />
               </div>
               <div class="control-row">
@@ -155,7 +155,7 @@
           <button class="btn btn-primary" id="open-add-product-btn">+ Add Herb / Product</button>
         </div>
         <div class="toolbar-row">
-          <input type="text" id="inv-search-input" placeholder="Filter by Name, Urdu Name, Category, Brand, Rack..." />
+          <input type="text" id="inv-search-input" placeholder="Filter by Name, Botanical Name, Category, Brand, Rack..." />
           <div class="filter-pills" id="inv-filter-pills">
             <button class="pill active" data-filter="all">All</button>
             <button class="pill" data-filter="low_stock">Low Stock</button>
@@ -171,7 +171,7 @@
             <thead>
               <tr>
                 <th>SKU / Barcode</th>
-                <th>Product &amp; Urdu Name</th>
+                <th>Product &amp; Botanical Name</th>
                 <th>Category / Type</th>
                 <th>Rack / Brand</th>
                 <th>Batch &amp; Expiry</th>
@@ -190,10 +190,10 @@
       <section id="tab-nuskhas" class="tab-pane">
         <div class="section-header">
           <div>
-            <h2>Nuskha / Herbal Formulas &amp; Dawakhana Compounding</h2>
-            <p class="muted">Build reusable Safuf, Majoon, Kahwa &amp; Oil Mix recipes with exact herb weights and auto-costing.</p>
+            <h2>Herbal Formulas &amp; Custom Compounding</h2>
+            <p class="muted">Build reusable herbal powder, paste, tea &amp; oil blend recipes with exact weights and auto-costing.</p>
           </div>
-          <button class="btn btn-primary" id="open-add-nuskha-btn">+ New Nuskha Formula</button>
+          <button class="btn btn-primary" id="open-add-nuskha-btn">+ New Herbal Formula</button>
         </div>
         <div class="nuskha-cards-grid" id="nuskha-cards-grid"></div>
       </section>
@@ -202,8 +202,8 @@
       <section id="tab-purchases" class="tab-pane">
         <div class="section-header">
           <div>
-            <h2>Purchases (Mandi Stock-In) &amp; Supplier Khata</h2>
-            <p class="muted">Receive Akbari Mandi bulk herbs or Unani distributor shipments and track supplier payables.</p>
+            <h2>Purchases (Stock-In) &amp; Supplier Ledger</h2>
+            <p class="muted">Receive bulk herb or distributor shipments and track supplier payables.</p>
           </div>
           <div class="btn-group">
             <button class="btn btn-secondary" id="open-add-supplier-btn">+ Add Supplier</button>
@@ -254,11 +254,11 @@
       <section id="tab-branches" class="tab-pane">
         <div class="section-header">
           <div>
-            <h2>Multi-Branch &amp; Godown Stock Matrix</h2>
-            <p class="muted">Track decimal weights across Main Pansaar Store and Akbari Godown with atomic stock transfers.</p>
+            <h2>Multi-Branch &amp; Warehouse Stock Matrix</h2>
+            <p class="muted">Track decimal weights across Main Store and Warehouse with atomic stock transfers.</p>
           </div>
           <div class="btn-group">
-            <button class="btn btn-secondary admin-only" id="open-add-branch-btn">+ Add Branch / Godown</button>
+            <button class="btn btn-secondary admin-only" id="open-add-branch-btn">+ Add Branch / Warehouse</button>
             <button class="btn btn-primary" id="open-transfer-btn">⇄ Transfer Stock</button>
           </div>
         </div>
@@ -296,10 +296,10 @@
       <section id="tab-customers" class="tab-pane">
         <div class="section-header">
           <div>
-            <h2>Customers, Hakeems &amp; Khata (Udhaar) Ledger</h2>
-            <p class="muted">Manage Walk-in, Regular &amp; Hakeem/Wholesale accounts, credit limits, and WhatsApp Khata reminders.</p>
+            <h2>Customers, Clinics &amp; Credit Ledger</h2>
+            <p class="muted">Manage Walk-in, Regular &amp; Wholesale Clinic accounts, credit limits, and WhatsApp payment reminders.</p>
           </div>
-          <button class="btn btn-primary" id="open-add-customer-btn">+ Add Customer / Hakeem</button>
+          <button class="btn btn-primary" id="open-add-customer-btn">+ Add Customer / Clinic</button>
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -310,7 +310,7 @@
                 <th>Phone</th>
                 <th>Address</th>
                 <th class="num">Credit Limit</th>
-                <th class="num">Khata Balance</th>
+                <th class="num">Credit Balance</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -352,7 +352,7 @@
         <div class="section-header">
           <div>
             <h2>Reports, Product-Wise Profit, Expiry &amp; Expenses</h2>
-            <p class="muted">Live Dawakhana P&amp;L, product margin calculator, WhatsApp reports, and 6-sheet Excel export.</p>
+            <p class="muted">Live store P&amp;L, product margin calculator, WhatsApp reports, and 6-sheet Excel export.</p>
           </div>
           <div class="btn-group">
             <input type="text" id="owner-wa-phone" class="input-sm" placeholder="Owner WhatsApp (03xx...)" />
@@ -364,7 +364,7 @@
         <div class="kpi-grid" id="dashboard-kpis">
           <div class="kpi-card"><span>Total Revenue</span><strong id="kpi-revenue">Rs. 0</strong></div>
           <div class="kpi-card accent"><span>Net Profit</span><strong id="kpi-profit">Rs. 0</strong></div>
-          <div class="kpi-card warn"><span>Khata Receivable</span><strong id="kpi-khata">Rs. 0</strong></div>
+          <div class="kpi-card warn"><span>Credit Receivable</span><strong id="kpi-khata">Rs. 0</strong></div>
           <div class="kpi-card"><span>Supplier Payable</span><strong id="kpi-payable">Rs. 0</strong></div>
           <div class="kpi-card danger"><span>Low Stock Items</span><strong id="kpi-low-stock">0</strong></div>
           <div class="kpi-card warn"><span>Slow Stock Items</span><strong id="kpi-slow-stock">0</strong></div>
@@ -378,7 +378,7 @@
             <button class="btn btn-success btn-sm" id="wa-product-report-btn">📲 WhatsApp Product Report</button>
           </div>
           <div class="filter-bar">
-            <input type="text" id="rep-prod-q" placeholder="Search herb/product (e.g. Kalonji, Roghan, کلونجی)..." />
+            <input type="text" id="rep-prod-q" placeholder="Search herb or product (e.g. Black Seed, Almond Oil)..." />
             <select id="rep-prod-cat">
               <option value="">All Categories</option>
               <option value="Jari Booti (Herbs)">Jari Booti (Herbs)</option>
@@ -411,7 +411,7 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Product &amp; Urdu Name</th>
+                  <th>Product &amp; Botanical Name</th>
                   <th>Category</th>
                   <th class="num">Qty Sold</th>
                   <th class="num">Bills</th>
@@ -570,7 +570,7 @@
     <div class="modal-card modal-md">
       <div class="modal-head">
         <div>
-          <h3 id="wm-title">Tolai Weight Calculator</h3>
+          <h3 id="wm-title">Weight &amp; Price Calculator</h3>
           <p class="muted" id="wm-subtitle"></p>
         </div>
         <button class="modal-close" data-close="weight-modal">✕</button>
@@ -607,13 +607,13 @@
   <div id="nuskha-pos-modal" class="modal hidden no-print">
     <div class="modal-card modal-lg">
       <div class="modal-head">
-        <h3>📜 Add Nuskha / Custom Herbal Mix to Bill</h3>
+        <h3>📜 Add Formula / Custom Herbal Blend to Bill</h3>
         <button class="modal-close" data-close="nuskha-pos-modal">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-row">
           <div class="form-group">
-            <label for="npos-select">Select Saved Hakeemi Nuskha</label>
+            <label for="npos-select">Select Saved Herbal Formula</label>
             <select id="npos-select"></select>
           </div>
           <div class="form-group" style="max-width: 140px;">
@@ -633,7 +633,7 @@
       <div class="modal-foot">
         <button class="btn btn-secondary" data-close="nuskha-pos-modal">Close</button>
         <button class="btn btn-gold" id="npos-load-custom-btn">Load Custom Mix</button>
-        <button class="btn btn-primary" id="npos-load-saved-btn">Load Saved Nuskha</button>
+        <button class="btn btn-primary" id="npos-load-saved-btn">Load Saved Formula</button>
       </div>
     </div>
   </div>
@@ -690,7 +690,7 @@
   <div id="nuskha-label-modal" class="modal hidden">
     <div class="modal-card modal-sm">
       <div class="modal-head no-print">
-        <h3>📜 Print Nuskha Jar / Pouch Label</h3>
+        <h3>📜 Print Formula Jar / Pouch Label</h3>
         <button class="modal-close" data-close="nuskha-label-modal">✕</button>
       </div>
       <div class="modal-body">
@@ -717,8 +717,8 @@
           <div class="form-group"><label>Barcode *</label><input type="text" id="pm-barcode" required /></div>
           <div class="form-group"><label>Rack / Jar Location</label><input type="text" id="pm-rack" placeholder="Rack A-01" /></div>
           <div class="form-group"><label>English Name *</label><input type="text" id="pm-name" required /></div>
-          <div class="form-group"><label>Urdu Name (اردو نام)</label><input type="text" id="pm-urdu" dir="rtl" placeholder="کلونجی" /></div>
-          <div class="form-group"><label>Roman Urdu / Aliases</label><input type="text" id="pm-alias" placeholder="kalonji,kala dana" /></div>
+          <div class="form-group"><label>Botanical / Secondary Name</label><input type="text" id="pm-urdu" placeholder="e.g. Nigella sativa" /></div>
+          <div class="form-group"><label>Search Aliases / Keywords</label><input type="text" id="pm-alias" placeholder="e.g. black seed, nigella" /></div>
           <div class="form-group">
             <label>Category</label>
             <select id="pm-category">
@@ -774,7 +774,7 @@
   <div id="nuskha-form-modal" class="modal hidden no-print">
     <div class="modal-card modal-lg">
       <div class="modal-head">
-        <h3 id="nfm-title">New Nuskha Formula</h3>
+        <h3 id="nfm-title">New Herbal Formula</h3>
         <button class="modal-close" data-close="nuskha-form-modal">✕</button>
       </div>
       <form id="nuskha-form" class="modal-body">
@@ -782,7 +782,7 @@
         <div class="form-grid-3">
           <div class="form-group"><label>Code *</label><input type="text" id="nf-code" placeholder="NSK-03" required /></div>
           <div class="form-group"><label>Formula Name *</label><input type="text" id="nf-name" required /></div>
-          <div class="form-group"><label>Urdu Name</label><input type="text" id="nf-urdu" dir="rtl" /></div>
+          <div class="form-group"><label>Botanical / Subtitle</label><input type="text" id="nf-urdu" dir="rtl" /></div>
           <div class="form-group">
             <label>Category</label>
             <select id="nf-category">
@@ -801,7 +801,7 @@
         <button type="button" class="btn btn-secondary btn-xs" id="nf-add-item-btn" style="margin-top:8px;">+ Add Ingredient</button>
         <div class="modal-foot">
           <button type="button" class="btn btn-secondary" data-close="nuskha-form-modal">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Nuskha Formula</button>
+          <button type="submit" class="btn btn-primary">Save Herbal Formula</button>
         </div>
       </form>
     </div>
@@ -841,7 +841,7 @@
           <div class="form-group"><label>Destination Branch *</label><select id="po-branch" required></select></div>
           <div class="form-group"><label>Paid Now (Rs.)</label><input type="number" id="po-paid" value="0" min="0" step="10" /></div>
         </div>
-        <div class="form-group"><label>Note</label><input type="text" id="po-note" placeholder="Akbari Mandi invoice ref..." /></div>
+        <div class="form-group"><label>Note</label><input type="text" id="po-note" placeholder="Supplier invoice ref..." /></div>
         <div class="divider-label">Items Received (Decimal Weights Supported)</div>
         <div id="po-items-container"></div>
         <button type="button" class="btn btn-secondary btn-xs" id="po-add-row-btn" style="margin-top:8px;">+ Add Item Row</button>
@@ -898,7 +898,7 @@
   <div id="customer-modal" class="modal hidden no-print">
     <div class="modal-card modal-sm">
       <div class="modal-head">
-        <h3>Add Customer / Hakeem</h3>
+        <h3>Add Customer / Clinic</h3>
         <button class="modal-close" data-close="customer-modal">✕</button>
       </div>
       <form id="customer-form" class="modal-body">
@@ -909,7 +909,7 @@
           <label>Customer Type</label>
           <select id="cust-type">
             <option value="Regular">Regular</option>
-            <option value="Hakeem_Wholesale">Hakeem / Dawakhana Wholesale</option>
+            <option value="Hakeem_Wholesale">Clinic / Wholesale</option>
             <option value="Walk-in">Walk-in</option>
           </select>
         </div>
@@ -960,12 +960,12 @@
       </div>
       <form id="store-settings-form" class="modal-body">
         <div class="form-group">
-          <label for="ss-shop-name">Dukaan / Store Name (Appears on Receipts, Labels &amp; Reports) *</label>
-          <input type="text" id="ss-shop-name" placeholder="e.g. Al-Shifa Pansaar & Dawakhana" required />
+          <label for="ss-shop-name">Store / Business Name (Appears on Receipts, Labels &amp; Reports) *</label>
+          <input type="text" id="ss-shop-name" placeholder="e.g. GreenLeaf Herbal Apothecary" required />
         </div>
         <div class="form-group">
-          <label for="ss-shop-urdu">Dukaan Urdu Name (اردو نام)</label>
-          <input type="text" id="ss-shop-urdu" dir="rtl" placeholder="الشفاء پنسار سٹور اینڈ دواخانہ" />
+          <label for="ss-shop-urdu">Dukaan Botanical / Secondary Name</label>
+          <input type="text" id="ss-shop-urdu" placeholder="e.g. Pure Botanicals & Natural Remedies" />
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -983,7 +983,7 @@
         </div>
         <div class="form-group">
           <label for="ss-footer">Receipt Footer Message</label>
-          <input type="text" id="ss-footer" placeholder="Shukriya! Allah aapko shifa ata farmaye." />
+          <input type="text" id="ss-footer" placeholder="Thank you for your business! Wishing you good health." />
         </div>
         <div class="modal-foot">
           <button type="button" class="btn btn-secondary" data-close="store-settings-modal">Cancel</button>

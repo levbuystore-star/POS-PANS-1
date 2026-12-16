@@ -9,7 +9,7 @@
     branches: [],
     activeBranchId: null,
     products: [],
-    nuskhas: [],
+    formulas: [],
     customers: [],
     suppliers: [],
     purchases: [],
@@ -19,7 +19,7 @@
     auditLogs: [],
     staff: [],
     dashboard: null,
-    settings: { shop_name: "Main Pansaar Store & Dawakhana", shop_urdu_name: "", shop_address: "", shop_phone: "", receipt_footer: "Shukriya!", slow_stock_days: 30 },
+    settings: { shop_name: "Main Herbal Store & Apothecary", shop_urdu_name: "", shop_address: "", shop_phone: "", receipt_footer: "Shukriya!", slow_stock_days: 30 },
     lastProdReport: null,
     cart: [],
     posCategory: "All",
@@ -234,7 +234,7 @@
 
   function applyStoreSettingsUI() {
     const s = state.settings || {};
-    const name = s.shop_name || "Main Pansaar Store & Dawakhana";
+    const name = s.shop_name || "Main Herbal Store & Apothecary";
     if ($("topbar-shop-name")) $("topbar-shop-name").textContent = `🏪 ${name}`;
     document.title = `${name} — Nexora POS v2.6`;
   }
@@ -268,7 +268,7 @@
       .map(
         (c) =>
           `<option value="${c.id}">${esc(c.name)}${
-            c.khata_balance > 0 ? ` (Khata: ${fmtRs(c.khata_balance)})` : ""
+            c.khata_balance > 0 ? ` (Credit: ${fmtRs(c.khata_balance)})` : ""
           }</option>`
       )
       .join("");
@@ -327,7 +327,7 @@
       });
     } else if (tabName === "inventory") {
       loadProducts().then(renderInventoryTable);
-    } else if (tabName === "nuskhas") {
+    } else if (tabName === "formulas") {
       Promise.all([loadProducts(), loadNuskhas()]).then(renderNuskhaCards);
     } else if (tabName === "purchases") {
       Promise.all([loadProducts(), loadPurchasesAndSuppliers()]);
@@ -449,8 +449,8 @@
         { label: "25g", qty: 25 / factor, disp: "25g" },
         { label: "50g", qty: 50 / factor, disp: "50g" },
         { label: "100g", qty: 100 / factor, disp: "100g" },
-        { label: "250g (Pao)", qty: 250 / factor, disp: "250g" },
-        { label: "500g (Aadha Kilo)", qty: 500 / factor, disp: "500g" },
+        { label: "250g", qty: 250 / factor, disp: "250g" },
+        { label: "500g", qty: 500 / factor, disp: "500g" },
         { label: "1000g (1 KG)", qty: 1000 / factor, disp: "1 KG" },
       ];
     }
@@ -548,7 +548,7 @@
           return `
             <div class="cart-item">
               <div>
-                <div class="ci-title">${esc(c.name)} ${c.is_nuskha_component ? '<span class="status-pill pill-gold">Nuskha</span>' : ""}</div>
+                <div class="ci-title">${esc(c.name)} ${c.is_nuskha_component ? '<span class="status-pill pill-gold">Formula</span>' : ""}</div>
                 <div class="ci-sub">${esc(c.unit_label)} × ${fmtRs(c.unit_price)}/${esc(c.unit)} = <strong>${fmtRs(lineTotal)}</strong></div>
               </div>
               <div class="ci-actions">
@@ -663,7 +663,7 @@
       <hr />
       <table>
         <tr><td>Subtotal</td><td class="r-num">${fmtRs(sale.subtotal)}</td></tr>
-        ${sale.grinding_mixing_fee > 0 ? `<tr><td>Grinding / Pisaai</td><td class="r-num">${fmtRs(sale.grinding_mixing_fee)}</td></tr>` : ""}
+        ${sale.grinding_mixing_fee > 0 ? `<tr><td>Grinding / Mixing</td><td class="r-num">${fmtRs(sale.grinding_mixing_fee)}</td></tr>` : ""}
         ${sale.tax_total > 0 ? `<tr><td>Tax</td><td class="r-num">${fmtRs(sale.tax_total)}</td></tr>` : ""}
         ${sale.discount > 0 ? `<tr><td>Discount</td><td class="r-num">-${fmtRs(sale.discount)}</td></tr>` : ""}
         <tr><td><strong>GRAND TOTAL</strong></td><td class="r-num"><strong>${fmtRs(sale.grand_total)}</strong></td></tr>
@@ -696,7 +696,7 @@
     lines.push(`*Grand Total: ${fmtRs(s.grand_total)}*`);
     lines.push(`Payment: ${s.payment_method} (Paid: ${fmtRs(s.paid_amount)})`);
     if (s.note) lines.push(`Dosage/Note: ${s.note}`);
-    lines.push(`Shukriya! 🌿`);
+    lines.push(`Thank you for your business! 🌿`);
     openWhatsApp(s.customer_phone || "", lines.join("\n"));
   }
 
@@ -717,22 +717,22 @@
   function updateNuskhaPosPreview() {
     const nid = Number($("npos-select").value);
     const mult = Math.max(0.5, parseFloat($("npos-multiplier").value) || 1);
-    const nuskha = state.nuskhas.find((n) => n.id === nid);
-    if (!nuskha) {
-      $("npos-preview").innerHTML = `<div class="muted">No saved Nuskha templates available.</div>`;
+    const formula = state.nuskhas.find((n) => n.id === nid);
+    if (!formula) {
+      $("npos-preview").innerHTML = `<div class="muted">No saved Formula templates available.</div>`;
       return;
     }
-    $("npos-mixing-fee").value = String(Math.round(nuskha.default_mixing_fee * mult));
-    const itemsHtml = nuskha.items
+    $("npos-mixing-fee").value = String(Math.round(formula.default_mixing_fee * mult));
+    const itemsHtml = formula.items
       .map((it) => {
         const scaledQty = Math.round(it.qty_in_product_unit * mult * 10000) / 10000;
         return `<div>• ${esc(it.product_name)}: <strong>${formatWeightDisplay(scaledQty, it.unit, it.item_type)}</strong> (${fmtRs(scaledQty * it.unit_sale_price)})</div>`;
       })
       .join("");
     $("npos-preview").innerHTML = `
-      <div><strong>${esc(nuskha.name)}</strong> <span class="urdu">${esc(nuskha.urdu_name)}</span> (${esc(nuskha.category)})</div>
+      <div><strong>${esc(formula.name)}</strong> <span class="urdu">${esc(formula.urdu_name)}</span> (${esc(formula.category)})</div>
       <div style="margin:6px 0;">${itemsHtml}</div>
-      <div class="muted">Dosage: ${esc(nuskha.instructions || "As advised by Hakeem")}</div>
+      <div class="muted">Dosage: ${esc(formula.instructions || "Use as directed")}</div>
     `;
   }
 
@@ -740,11 +740,11 @@
     const nid = Number($("npos-select").value);
     const mult = Math.max(0.5, parseFloat($("npos-multiplier").value) || 1);
     const fee = Math.max(0, parseFloat($("npos-mixing-fee").value) || 0);
-    const nuskha = state.nuskhas.find((n) => n.id === nid);
-    if (!nuskha) return;
+    const formula = state.nuskhas.find((n) => n.id === nid);
+    if (!formula) return;
 
     let addedCount = 0;
-    nuskha.items.forEach((it) => {
+    formula.items.forEach((it) => {
       const prod = state.products.find((p) => p.id === it.product_id);
       if (!prod) return;
       const qty = Math.round(it.qty_in_product_unit * mult * 10000) / 10000;
@@ -754,12 +754,12 @@
 
     const curFee = parseFloat($("pos-grinding-fee").value) || 0;
     $("pos-grinding-fee").value = String(curFee + fee);
-    if (nuskha.instructions && !$("pos-note").value.trim()) {
-      $("pos-note").value = `${nuskha.name}: ${nuskha.instructions}`;
+    if (formula.instructions && !$("pos-note").value.trim()) {
+      $("pos-note").value = `${formula.name}: ${formula.instructions}`;
     }
     recalcCartTotals();
     closeModal("nuskha-pos-modal");
-    toast(`Loaded Nuskha '${nuskha.name}' (${addedCount} herbs) into bill!`);
+    toast(`Loaded Formula '${formula.name}' (${addedCount} herbs) into bill!`);
   }
 
   function addCustomMixRow() {
@@ -904,7 +904,7 @@
   // -------------------- TAB 3: NUSKHA FORMULAS --------------------
   function renderNuskhaCards() {
     if (!state.nuskhas.length) {
-      $("nuskha-cards-grid").innerHTML = `<div class="muted">No Nuskha formulas saved yet.</div>`;
+      $("nuskha-cards-grid").innerHTML = `<div class="muted">No Formula formulas saved yet.</div>`;
       return;
     }
     $("nuskha-cards-grid").innerHTML = state.nuskhas
@@ -963,26 +963,26 @@
     $("nf-items-container").appendChild(row);
   }
 
-  function openNuskhaFormModal(nuskha = null) {
-    $("nfm-title").textContent = nuskha ? `Edit Nuskha: ${nuskha.name}` : "New Nuskha Formula";
-    $("nf-id").value = nuskha ? nuskha.id : "";
-    $("nf-code").value = nuskha ? nuskha.code : `NSK-${Math.floor(100 + Math.random() * 900)}`;
-    $("nf-name").value = nuskha ? nuskha.name : "";
-    $("nf-urdu").value = nuskha ? nuskha.urdu_name : "";
-    $("nf-category").value = nuskha ? nuskha.category : "Safuf";
-    $("nf-fee").value = nuskha ? nuskha.default_mixing_fee : 100;
-    $("nf-instructions").value = nuskha ? nuskha.instructions : "";
+  function openNuskhaFormModal(formula = null) {
+    $("nfm-title").textContent = formula ? `Edit Formula: ${formula.name}` : "New Formula Formula";
+    $("nf-id").value = formula ? formula.id : "";
+    $("nf-code").value = formula ? formula.code : `NSK-${Math.floor(100 + Math.random() * 900)}`;
+    $("nf-name").value = formula ? formula.name : "";
+    $("nf-urdu").value = formula ? formula.urdu_name : "";
+    $("nf-category").value = formula ? formula.category : "Safuf";
+    $("nf-fee").value = formula ? formula.default_mixing_fee : 100;
+    $("nf-instructions").value = formula ? formula.instructions : "";
     $("nf-items-container").innerHTML = "";
-    if (nuskha && nuskha.items.length) {
-      nuskha.items.forEach((it) => addNuskhaFormItemRow(it));
+    if (formula && formula.items.length) {
+      formula.items.forEach((it) => addNuskhaFormItemRow(it));
     } else {
       addNuskhaFormItemRow();
     }
     openModal("nuskha-form-modal");
   }
 
-  function openNuskhaLabelModal(nuskhaId) {
-    const n = state.nuskhas.find((x) => x.id === nuskhaId);
+  function openNuskhaLabelModal(formulaId) {
+    const n = state.nuskhas.find((x) => x.id === formulaId);
     if (!n) return;
     const activeBr = state.branches.find((b) => b.id === Number(state.activeBranchId));
     $("nuskha-label-print-area").innerHTML = `
@@ -990,12 +990,12 @@
       <div style="text-align:center;font-weight:700;font-size:15px;margin-top:4px;">${esc(n.name)}</div>
       <div class="urdu" style="text-align:center;font-size:16px;">${esc(n.urdu_name)}</div>
       <hr style="margin:6px 0;border:none;border-top:1px dashed #333;" />
-      <div><strong>Ingredients (Ajza):</strong></div>
+      <div><strong>Ingredients:</strong></div>
       <ul style="padding-left:16px;margin:4px 0;">
         ${n.items.map((it) => `<li>${esc(it.product_name)} — <strong>${esc(it.display_weight_label)}</strong></li>`).join("")}
       </ul>
       <hr style="margin:6px 0;border:none;border-top:1px dashed #333;" />
-      <div><strong>Tarkeeb-e-Istemaal (Dosage):</strong><br/>${esc(n.instructions || "As directed by Hakeem.")}</div>
+      <div><strong>Dosage & Usage Instructions:</strong><br/>${esc(n.instructions || "Use as directed by your practitioner.")}</div>
       <div style="margin-top:6px;font-size:10px;text-align:center;color:#444;">Prepared Fresh: ${new Date().toLocaleDateString()} | Code: ${esc(n.code)}</div>
     `;
     openModal("nuskha-label-modal");
@@ -1520,7 +1520,7 @@
     $("pos-checkout-btn").addEventListener("click", completeCheckout);
     $("pos-quick-add-cust-btn").addEventListener("click", () => openModal("customer-modal"));
 
-    // Nuskha POS selector
+    // Formula POS selector
     $("open-nuskha-pos-btn").addEventListener("click", openNuskhaPosModal);
     $("npos-select").addEventListener("change", updateNuskhaPosPreview);
     $("npos-multiplier").addEventListener("input", updateNuskhaPosPreview);
@@ -1537,8 +1537,8 @@
     $("bc-copies").addEventListener("input", renderBarcodeStickers);
     $("bc-print-btn").addEventListener("click", () => triggerPrint("print-barcode"));
 
-    // Nuskha jar label print
-    $("nuskha-label-print-btn").addEventListener("click", () => triggerPrint("print-nuskha"));
+    // Formula jar label print
+    $("formula-label-print-btn").addEventListener("click", () => triggerPrint("print-nuskha"));
 
     // Keyboard shortcuts: F2, F4, F6, F8
     document.addEventListener("keydown", (e) => {
@@ -1631,7 +1631,7 @@
       }
     });
 
-    // Nuskha tab events
+    // Formula tab events
     $("open-add-nuskha-btn").addEventListener("click", () => openNuskhaFormModal(null));
     $("nf-add-item-btn").addEventListener("click", () => addNuskhaFormItemRow(null));
     $("nuskha-form").addEventListener("submit", async (e) => {
@@ -1662,7 +1662,7 @@
         closeModal("nuskha-form-modal");
         await loadNuskhas();
         renderNuskhaCards();
-        toast("Nuskha formula saved.");
+        toast("Formula formula saved.");
       } catch (err) {
         toast(err.message, true);
       }
@@ -1671,7 +1671,7 @@
     $("nuskha-cards-grid").addEventListener("click", async (e) => {
       const ld = e.target.closest("[data-load-nuskha-pos]");
       if (ld) {
-        const n = state.nuskhas.find((x) => x.id === Number(ld.dataset.loadNuskhaPos));
+        const n = state.nuskhas.find((x) => x.id === Number(ld.dataset.loadFormulaPos));
         if (!n) return;
         n.items.forEach((it) => {
           const p = state.products.find((pr) => pr.id === it.product_id);
@@ -1685,20 +1685,20 @@
         return;
       }
       const pr = e.target.closest("[data-print-nuskha]");
-      if (pr) return openNuskhaLabelModal(Number(pr.dataset.printNuskha));
+      if (pr) return openNuskhaLabelModal(Number(pr.dataset.printFormula));
       const ed = e.target.closest("[data-edit-nuskha]");
       if (ed) {
-        const n = state.nuskhas.find((x) => x.id === Number(ed.dataset.editNuskha));
+        const n = state.nuskhas.find((x) => x.id === Number(ed.dataset.editFormula));
         if (n) openNuskhaFormModal(n);
         return;
       }
       const dl = e.target.closest("[data-del-nuskha]");
-      if (dl && confirm("Delete this Nuskha formula?")) {
+      if (dl && confirm("Delete this Formula formula?")) {
         try {
-          await api(`/api/nuskhas/${dl.dataset.delNuskha}`, { method: "DELETE" });
+          await api(`/api/nuskhas/${dl.dataset.delFormula}`, { method: "DELETE" });
           await loadNuskhas();
           renderNuskhaCards();
-          toast("Nuskha removed.");
+          toast("Formula removed.");
         } catch (err) {
           toast(err.message, true);
         }
@@ -1861,11 +1861,11 @@
         try {
           await api(`/api/customers/${rv.dataset.recvCust}/payment`, {
             method: "POST",
-            body: JSON.stringify({ amount: amt, note: "Khata recovery" }),
+            body: JSON.stringify({ amount: amt, note: "Credit payment recovery" }),
           });
           await loadCustomers();
           renderCustomersTable();
-          toast("Khata payment recorded.");
+          toast("Credit payment recorded.");
         } catch (err) {
           toast(err.message, true);
         }
@@ -1875,7 +1875,7 @@
       if (wa) {
         const c = state.customers.find((x) => x.id === Number(wa.dataset.waKhata));
         if (!c) return;
-        const msg = `Assalam-o-Alaikum ${c.name},\nFriendly reminder from Main Pansaar Store & Dawakhana: Your pending Khata balance is *${fmtRs(c.khata_balance)}*. JazakAllah! 🌿`;
+        const msg = `Assalam-o-Alaikum ${c.name},\nFriendly reminder from Main Herbal Store & Apothecary: Your pending Khata balance is *${fmtRs(c.khata_balance)}*. JazakAllah! 🌿`;
         openWhatsApp(c.phone, msg);
       }
     });

@@ -85,7 +85,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Nexora POS — Herbal & Dawakhana Edition v2.6",
+    title="Nexora POS — Herbal & Wellness Edition v2.6",
     version="2.6.0",
     lifespan=lifespan,
 )
@@ -141,11 +141,11 @@ def get_store_settings_row(db: Session) -> StoreSetting:
     row = db.query(StoreSetting).first()
     if not row:
         row = StoreSetting(
-            shop_name="Main Pansaar Store & Dawakhana",
-            shop_urdu_name="پنسار سٹور اینڈ دواخانہ",
+            shop_name="Main Herbal Store & Apothecary",
+            shop_urdu_name="",
             shop_address="Main Bazar, Near Ghanta Ghar, Lahore",
             shop_phone="0300-1234567",
-            receipt_footer="Shukriya! Allah aapko shifa ata farmaye.",
+            receipt_footer="Thank you for your business! Wishing you good health.",
             slow_stock_days=30,
         )
         db.add(row)
