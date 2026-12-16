@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nexora POS — Herbal &amp; Dawakhana Edition v2.6</title>
+  <link rel="icon" type="image/jpeg" href="/static/logo.jpg" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- LOGIN OVERLAY -->
+  <div id="login-overlay" class="login-overlay">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="/static/logo.jpg" alt="Nexora POS Logo" class="brand-emblem-img" />
+        <div>
+          <h1>Nexora POS</h1>
+          <p class="subtitle">Herbal &amp; Unani Dawakhana Edition v2.6</p>
+        </div>
+      </div>
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-server-url">Server URL (Blank = Same Origin / PC; Android APK = http://PC-IP:8000)</label>
+          <input type="text" id="login-server-url" placeholder="e.g. http://192.168.1.10:8000" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <input type="text" id="login-username" placeholder="admin / manager / cashier" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" placeholder="Enter password" required autocomplete="current-password" />
+        </div>
+        <div id="login-error" class="error-banner hidden"></div>
+        <button type="submit" class="btn btn-primary btn-block" id="login-submit-btn">Sign In to Nexora POS</button>
+      </form>
+      <div class="login-hints">
+        <span><strong>Admin:</strong> admin / admin123</span>
+        <span><strong>Manager:</strong> manager / mgr123</span>
+        <span><strong>Cashier:</strong> cashier / cash123</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar no-print">
+      <div class="topbar-left">
+        <span class="brand-logo"><img src="/static/logo.jpg" alt="Nexora POS" class="topbar-logo-img" /> Nexora POS <small>v2.6</small></span>
+        <span id="topbar-shop-name" class="shop-name-pill"></span>
+        <div class="branch-picker-wrap">
+          <label for="active-branch-select">Branch:</label>
+          <select id="active-branch-select"></select>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-secondary btn-sm mgr-admin-only" id="open-store-settings-btn">⚙️ Shop Name &amp; Settings</button>
+        <span id="user-badge" class="user-badge"></span>
+        <button class="btn btn-ghost btn-sm" id="logout-btn">Logout</button>
+      </div>
+    </header>
+
+    <nav class="tab-nav no-print" id="tab-nav">
+      <button class="tab-btn active" data-tab="pos" data-roles="admin,manager,cashier">⚖️ POS Billing</button>
+      <button class="tab-btn" data-tab="inventory" data-roles="admin,manager">🌿 Herbal Inventory</button>
+      <button class="tab-btn" data-tab="nuskhas" data-roles="admin,manager">📜 Nuskha / Formulas</button>
+      <button class="tab-btn" data-tab="purchases" data-roles="admin,manager">📦 Purchases &amp; Suppliers</button>
+      <button class="tab-btn" data-tab="branches" data-roles="admin,manager">🏪 Branches &amp; Transfers</button>
+      <button class="tab-btn" data-tab="customers" data-roles="admin,manager,cashier">📒 Customers &amp; Khata</button>
+      <button class="tab-btn" data-tab="sales" data-roles="admin,manager,cashier">🧾 Sales &amp; Returns</button>
+      <button class="tab-btn" data-tab="reports" data-roles="admin,manager">📊 Reports &amp; Profit</button>
+      <button class="tab-btn" data-tab="staff" data-roles="admin">👥 Staff &amp; Roles</button>
+    </nav>
+
+    <div id="toast-container" class="toast-container no-print"></div>
+
+    <main class="main-content no-print">
+      <!-- TAB 1: POS BILLING -->
+      <section id="tab-pos" class="tab-pane active">
+        <div class="pos-layout">
+          <!-- Left: Search & Product Grid -->
+          <div class="pos-catalog-col">
+            <div class="pos-search-bar">
+              <input
+                type="text"
+                id="pos-search-input"
+                placeholder="Scan Barcode / SKU / English, Roman Urdu, Urdu (کلونجی) or Alias... [F2]"
+                autocomplete="off"
+              />
+              <button class="btn btn-gold" id="open-nuskha-pos-btn" title="Shortcut: F6">📜 Add Nuskha / Mix [F6]</button>
+            </div>
+            <div class="pos-cat-pills" id="pos-cat-pills"></div>
+            <div class="pos-product-grid" id="pos-product-grid"></div>
+          </div>
+
+          <!-- Right: Live Cart & Checkout -->
+          <div class="pos-cart-col">
+            <div class="cart-header">
+              <h3>Current Bill</h3>
+              <button class="btn btn-danger btn-xs" id="clear-cart-btn" title="Shortcut: F4">Clear [F4]</button>
+            </div>
+            <div class="cart-customer-row">
+              <select id="pos-customer-select"></select>
+              <button class="btn btn-secondary btn-xs" id="pos-quick-add-cust-btn">+ New</button>
+            </div>
+            <div class="cart-items" id="pos-cart-items"></div>
+            <div class="cart-controls">
+              <div class="control-row">
+                <label for="pos-grinding-fee">Grinding / Pisaai Fee (Rs.)</label>
+                <input type="number" id="pos-grinding-fee" value="0" min="0" step="10" />
+              </div>
+              <div class="control-row">
+                <label for="pos-discount">Flat Discount (Rs.)</label>
+                <input type="number" id="pos-discount" value="0" min="0" step="10" />
+              </div>
+              <div class="control-row">
+                <label for="pos-note">Dosage / Nuskha Note</label>
+                <input type="text" id="pos-note" placeholder="e.g. 1 tsp warm milk morning/night" />
+              </div>
+              <div class="cart-totals">
+                <div class="tot-line"><span>Subtotal</span><strong id="pos-subtotal">Rs. 0</strong></div>
+                <div class="tot-line"><span>Tax</span><strong id="pos-tax">Rs. 0</strong></div>
+                <div class="tot-line"><span>Grinding/Mix</span><strong id="pos-grinding-display">Rs. 0</strong></div>
+                <div class="tot-line grand"><span>Grand Total</span><strong id="pos-grand-total">Rs. 0</strong></div>
+              </div>
+              <div class="payment-row">
+                <select id="pos-payment-method">
+                  <option value="Cash">💵 Cash</option>
+                  <option value="Card">💳 Card</option>
+                  <option value="JazzCash">📱 JazzCash</option>
+                  <option value="EasyPaisa">📱 EasyPaisa</option>
+                  <option value="Khata/Udhaar">📒 Khata / Udhaar</option>
+                </select>
+                <input type="number" id="pos-paid-amount" placeholder="Paid Rs." min="0" step="10" />
+              </div>
+              <div class="tot-line change-line">
+                <span>Change / Return</span>
+                <strong id="pos-change-amount">Rs. 0</strong>
+              </div>
+              <button class="btn btn-primary btn-block btn-lg" id="pos-checkout-btn">
+                ✅ Complete Bill &amp; Receipt [F8]
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: HERBAL INVENTORY -->
+      <section id="tab-inventory" class="tab-pane">
+        <div class="section-header">
+          <div>
+            <h2>Herbal Inventory &amp; Expiry Tracker</h2>
+            <p class="muted">Manage loose Jari Booti weights, Unani packed stock, rack locations, batches &amp; offline jar stickers.</p>
+          </div>
+          <button class="btn btn-primary" id="open-add-product-btn">+ Add Herb / Product</button>
+        </div>
+        <div class="toolbar-row">
+          <input type="text" id="inv-search-input" placeholder="Filter by Name, Urdu Name, Category, Brand, Rack..." />
+          <div class="filter-pills" id="inv-filter-pills">
+            <button class="pill active" data-filter="all">All</button>
+            <button class="pill" data-filter="low_stock">Low Stock</button>
+            <button class="pill" data-filter="slow_stock">Slow / Dead Stock</button>
+            <button class="pill" data-filter="expiring_30">Expiring in 30 Days</button>
+            <button class="pill" data-filter="expired">Expired</button>
+            <button class="pill" data-filter="loose">Loose Herbs</button>
+            <button class="pill" data-filter="packed">Unani Packed</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>SKU / Barcode</th>
+                <th>Product &amp; Urdu Name</th>
+                <th>Category / Type</th>
+                <th>Rack / Brand</th>
+                <th>Batch &amp; Expiry</th>
+                <th class="num">Cost</th>
+                <th class="num">Sale Price</th>
+                <th class="num">Total Stock</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: NUSKHA / FORMULAS -->
+      <section id="tab-nuskhas" class="tab-pane">
+        <div class="section-header">
+          <div>
+            <h2>Nuskha / Herbal Formulas &amp; Dawakhana Compounding</h2>
+            <p class="muted">Build reusable Safuf, Majoon, Kahwa &amp; Oil Mix recipes with exact herb weights and auto-costing.</p>
+          </div>
+          <button class="btn btn-primary" id="open-add-nuskha-btn">+ New Nuskha Formula</button>
+        </div>
+        <div class="nuskha-cards-grid" id="nuskha-cards-grid"></div>
+      </section>
+
+      <!-- TAB 4: PURCHASES & SUPPLIERS -->
+      <section id="tab-purchases" class="tab-pane">
+        <div class="section-header">
+          <div>
+            <h2>Purchases (Mandi Stock-In) &amp; Supplier Khata</h2>
+            <p class="muted">Receive Akbari Mandi bulk herbs or Unani distributor shipments and track supplier payables.</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-secondary" id="open-add-supplier-btn">+ Add Supplier</button>
+            <button class="btn btn-primary" id="open-new-po-btn">+ New Purchase Order (Stock-In)</button>
+          </div>
+        </div>
+        <div class="two-col-stack">
+          <div class="panel">
+            <h3>Suppliers &amp; Payable Balances</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Supplier / Company</th>
+                    <th>Phone</th>
+                    <th>Specialty</th>
+                    <th class="num">Payable (Rs.)</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="suppliers-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Recent Purchase Orders (Stock-In History)</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>PO No &amp; Date</th>
+                    <th>Supplier</th>
+                    <th>Branch</th>
+                    <th>Items</th>
+                    <th class="num">Total</th>
+                    <th class="num">Paid</th>
+                    <th class="num">Due</th>
+                  </tr>
+                </thead>
+                <tbody id="purchases-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: BRANCHES & TRANSFERS -->
+      <section id="tab-branches" class="tab-pane">
+        <div class="section-header">
+          <div>
+            <h2>Multi-Branch &amp; Godown Stock Matrix</h2>
+            <p class="muted">Track decimal weights across Main Pansaar Store and Akbari Godown with atomic stock transfers.</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-secondary admin-only" id="open-add-branch-btn">+ Add Branch / Godown</button>
+            <button class="btn btn-primary" id="open-transfer-btn">⇄ Transfer Stock</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Branch-Wise Stock Matrix</h3>
+          <div class="table-wrap">
+            <table class="data-table" id="branch-matrix-table">
+              <thead id="branch-matrix-thead"></thead>
+              <tbody id="branch-matrix-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel" style="margin-top: 16px;">
+          <h3>Stock Transfer History</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Transfer No</th>
+                  <th>Date</th>
+                  <th>Product</th>
+                  <th>From → To</th>
+                  <th class="num">Qty</th>
+                  <th>By</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody id="transfers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: CUSTOMERS & KHATA -->
+      <section id="tab-customers" class="tab-pane">
+        <div class="section-header">
+          <div>
+            <h2>Customers, Hakeems &amp; Khata (Udhaar) Ledger</h2>
+            <p class="muted">Manage Walk-in, Regular &amp; Hakeem/Wholesale accounts, credit limits, and WhatsApp Khata reminders.</p>
+          </div>
+          <button class="btn btn-primary" id="open-add-customer-btn">+ Add Customer / Hakeem</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Customer Name</th>
+                <th>Type</th>
+                <th>Phone</th>
+                <th>Address</th>
+                <th class="num">Credit Limit</th>
+                <th class="num">Khata Balance</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="customers-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 7: SALES & RETURNS -->
+      <section id="tab-sales" class="tab-pane">
+        <div class="section-header">
+          <div>
+            <h2>Sales History &amp; Returns</h2>
+            <p class="muted">Reprint 80mm thermal receipts, share WhatsApp bills, or process atomic stock-restoring returns.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Invoice No</th>
+                <th>Date</th>
+                <th>Cashier / Branch</th>
+                <th>Customer</th>
+                <th>Payment</th>
+                <th class="num">Grinding</th>
+                <th class="num">Grand Total</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sales-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 8: REPORTS, PROFIT CALCULATOR, EXPIRY, EXPENSES & AUDIT -->
+      <section id="tab-reports" class="tab-pane">
+        <div class="section-header">
+          <div>
+            <h2>Reports, Product-Wise Profit, Expiry &amp; Expenses</h2>
+            <p class="muted">Live Dawakhana P&amp;L, product margin calculator, WhatsApp reports, and 6-sheet Excel export.</p>
+          </div>
+          <div class="btn-group">
+            <input type="text" id="owner-wa-phone" class="input-sm" placeholder="Owner WhatsApp (03xx...)" />
+            <button class="btn btn-success" id="wa-daily-report-btn">📲 WhatsApp Daily Report</button>
+            <button class="btn btn-gold" id="export-excel-btn">📥 Export Excel (.xlsx)</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="dashboard-kpis">
+          <div class="kpi-card"><span>Total Revenue</span><strong id="kpi-revenue">Rs. 0</strong></div>
+          <div class="kpi-card accent"><span>Net Profit</span><strong id="kpi-profit">Rs. 0</strong></div>
+          <div class="kpi-card warn"><span>Khata Receivable</span><strong id="kpi-khata">Rs. 0</strong></div>
+          <div class="kpi-card"><span>Supplier Payable</span><strong id="kpi-payable">Rs. 0</strong></div>
+          <div class="kpi-card danger"><span>Low Stock Items</span><strong id="kpi-low-stock">0</strong></div>
+          <div class="kpi-card warn"><span>Slow Stock Items</span><strong id="kpi-slow-stock">0</strong></div>
+          <div class="kpi-card danger"><span>Expiring / Expired</span><strong id="kpi-expiring">0</strong></div>
+        </div>
+
+        <!-- Product-Wise Sales & Profit Calculator -->
+        <div class="panel" style="margin-top: 16px;">
+          <div class="panel-head-row">
+            <h3>🧮 Product-Wise Sales &amp; Profit Calculator</h3>
+            <button class="btn btn-success btn-sm" id="wa-product-report-btn">📲 WhatsApp Product Report</button>
+          </div>
+          <div class="filter-bar">
+            <input type="text" id="rep-prod-q" placeholder="Search herb/product (e.g. Kalonji, Roghan, کلونجی)..." />
+            <select id="rep-prod-cat">
+              <option value="">All Categories</option>
+              <option value="Jari Booti (Herbs)">Jari Booti (Herbs)</option>
+              <option value="Unani Medicines">Unani Medicines</option>
+              <option value="Roghan & Oils">Roghan &amp; Oils</option>
+              <option value="Dry Fruits & Nuts">Dry Fruits &amp; Nuts</option>
+              <option value="Honey & Murabba">Honey &amp; Murabba</option>
+              <option value="Spices & Masalay">Spices &amp; Masalay</option>
+              <option value="Seeds & Tukhm">Seeds &amp; Tukhm</option>
+            </select>
+            <select id="rep-prod-period">
+              <option value="today">Today</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d" selected>Last 30 Days</option>
+              <option value="all">All Time</option>
+              <option value="custom">Custom Dates</option>
+            </select>
+            <input type="date" id="rep-start-date" class="hidden" />
+            <input type="date" id="rep-end-date" class="hidden" />
+            <button class="btn btn-primary btn-sm" id="run-prod-report-btn">Calculate</button>
+          </div>
+          <div class="mini-kpi-row">
+            <div><span>Qty / Weight Sold</span><strong id="rep-tot-qty">0</strong></div>
+            <div><span>Total Sales</span><strong id="rep-tot-sales">Rs. 0</strong></div>
+            <div><span>Total Cost</span><strong id="rep-tot-cost">Rs. 0</strong></div>
+            <div class="accent"><span>Exact Profit</span><strong id="rep-tot-profit">Rs. 0</strong></div>
+            <div><span>Margin %</span><strong id="rep-tot-margin">0%</strong></div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Product &amp; Urdu Name</th>
+                  <th>Category</th>
+                  <th class="num">Qty Sold</th>
+                  <th class="num">Bills</th>
+                  <th class="num">Total Sales</th>
+                  <th class="num">Total Cost</th>
+                  <th class="num">Exact Profit</th>
+                  <th class="num">Margin %</th>
+                </tr>
+              </thead>
+              <tbody id="rep-prod-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Expiry Alert Table -->
+        <div class="panel" style="margin-top: 16px;">
+          <h3>⏰ Expiry Alert Table (Expiring within 60 Days or Expired)</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Batch No</th>
+                  <th>Rack</th>
+                  <th class="num">Stock</th>
+                  <th>Expiry Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="expiry-alerts-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        
+        <!-- Low Stock & Slow Stock Alert Tables -->
+        <div class="two-col-stack" style="margin-top: 16px;">
+          <div class="panel">
+            <h3>📉 Low Stock Alerts (Reorder Needed)</h3>
+            <div class="table-wrap" style="max-height: 280px; overflow-y: auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Rack</th>
+                    <th class="num">Stock</th>
+                    <th class="num">Min Alert</th>
+                  </tr>
+                </thead>
+                <tbody id="low-stock-alerts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>🐢 Slow / Dead Stock Alerts (<span id="slow-days-label">30</span>+ Days No Sale)</h3>
+            <div class="table-wrap" style="max-height: 280px; overflow-y: auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Rack</th>
+                    <th class="num">Stock</th>
+                    <th>Last Sold</th>
+                  </tr>
+                </thead>
+                <tbody id="slow-stock-alerts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Expenses & Audit Log -->
+        <div class="two-col-stack" style="margin-top: 16px;">
+          <div class="panel">
+            <h3>💸 Daily Shop Expenses</h3>
+            <form id="expense-form" class="inline-form">
+              <select id="exp-category" required>
+                <option value="Rent">Rent</option>
+                <option value="Electricity">Electricity</option>
+                <option value="Grinding_Machine_Maintenance">Grinding Machine Maintenance</option>
+                <option value="Packaging_Bags_Jars">Packaging Bags &amp; Jars</option>
+                <option value="Staff_Tea">Staff Tea &amp; Refreshments</option>
+                <option value="Misc">Misc</option>
+              </select>
+              <input type="number" id="exp-amount" placeholder="Amount Rs." min="1" step="10" required />
+              <input type="text" id="exp-note" placeholder="Note / detail" />
+              <button type="submit" class="btn btn-primary btn-sm">Add</button>
+            </form>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Category</th>
+                    <th class="num">Amount</th>
+                    <th>Note</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="expenses-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>🛡️ Security Audit Log</h3>
+            <div class="table-wrap" style="max-height: 360px; overflow-y: auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 9: STAFF & ROLES (ADMIN ONLY) -->
+      <section id="tab-staff" class="tab-pane">
+        <div class="section-header">
+          <div>
+            <h2>Staff Accounts &amp; Role-Based Access Control</h2>
+            <p class="muted">Create Admin, Manager, or Cashier accounts and enable/disable access.</p>
+          </div>
+          <button class="btn btn-primary" id="open-add-staff-btn">+ Add Staff Account</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Full Name</th>
+                <th>Role</th>
+                <th>Assigned Branch</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="staff-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. SMART PANSAAR WEIGHT & AMOUNT MODAL (TOLAI CALCULATOR) -->
+  <div id="weight-modal" class="modal hidden no-print">
+    <div class="modal-card modal-md">
+      <div class="modal-head">
+        <div>
+          <h3 id="wm-title">Tolai Weight Calculator</h3>
+          <p class="muted" id="wm-subtitle"></p>
+        </div>
+        <button class="modal-close" data-close="weight-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="wm-presets-label">Quick Presets (1-Click Add):</div>
+        <div class="wm-presets" id="wm-presets"></div>
+        <div class="wm-modes-grid">
+          <div class="wm-box">
+            <label for="wm-weight-input" id="wm-weight-label">Enter Weight</label>
+            <input type="number" id="wm-weight-input" step="0.001" min="0.001" placeholder="e.g. 250" />
+            <small class="muted" id="wm-weight-help"></small>
+          </div>
+          <div class="wm-box highlight">
+            <label for="wm-rupees-input">Sell by Rupees (Amount → Weight)</label>
+            <input type="number" id="wm-rupees-input" step="10" min="1" placeholder="e.g. Rs. 200" />
+            <small class="muted">Auto-calculates exact weight from Rs.</small>
+          </div>
+        </div>
+        <div class="wm-summary">
+          <div><span>Calculated Qty:</span> <strong id="wm-calc-qty">0</strong></div>
+          <div><span>Line Price:</span> <strong id="wm-calc-price">Rs. 0</strong></div>
+          <div><span>Branch Stock:</span> <strong id="wm-avail-stock">0</strong></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close="weight-modal">Cancel</button>
+        <button class="btn btn-primary" id="wm-add-btn">Add to Bill</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. NUSKHA / CUSTOM MIX SELECTOR MODAL (POS) -->
+  <div id="nuskha-pos-modal" class="modal hidden no-print">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>📜 Add Nuskha / Custom Herbal Mix to Bill</h3>
+        <button class="modal-close" data-close="nuskha-pos-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="npos-select">Select Saved Hakeemi Nuskha</label>
+            <select id="npos-select"></select>
+          </div>
+          <div class="form-group" style="max-width: 140px;">
+            <label for="npos-multiplier">Multiplier (1x, 2x...)</label>
+            <input type="number" id="npos-multiplier" value="1" min="0.5" step="0.5" />
+          </div>
+          <div class="form-group" style="max-width: 170px;">
+            <label for="npos-mixing-fee">Grinding / Mixing Fee</label>
+            <input type="number" id="npos-mixing-fee" value="0" min="0" step="10" />
+          </div>
+        </div>
+        <div id="npos-preview" class="nuskha-preview-box"></div>
+        <div class="divider-label">Or Build Quick Custom Mix</div>
+        <div id="custom-mix-rows"></div>
+        <button class="btn btn-secondary btn-xs" id="add-custom-mix-row-btn" style="margin-top:8px;">+ Add Herb to Custom Mix</button>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close="nuskha-pos-modal">Close</button>
+        <button class="btn btn-gold" id="npos-load-custom-btn">Load Custom Mix</button>
+        <button class="btn btn-primary" id="npos-load-saved-btn">Load Saved Nuskha</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 80MM THERMAL BILINGUAL RECEIPT MODAL -->
+  <div id="receipt-modal" class="modal hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head no-print">
+        <h3>🧾 80mm Thermal Receipt</h3>
+        <button class="modal-close" data-close="receipt-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="receipt-print-area" class="receipt-80mm"></div>
+      </div>
+      <div class="modal-foot no-print">
+        <button class="btn btn-secondary" data-close="receipt-modal">Close</button>
+        <button class="btn btn-success" id="receipt-wa-btn">📲 WhatsApp Bill</button>
+        <button class="btn btn-primary" id="receipt-print-btn">🖨️ Print 80mm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. OFFLINE CODE39 SVG BARCODE / JAR STICKER MODAL -->
+  <div id="barcode-modal" class="modal hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-head no-print">
+        <h3>🏷️ Offline Code39 Barcode &amp; Jar Sticker Printer</h3>
+        <button class="modal-close" data-close="barcode-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row no-print">
+          <div class="form-group">
+            <label for="bc-store-name">Store Name on Sticker</label>
+            <input type="text" id="bc-store-name" value="Main Pansaar Store & Dawakhana" />
+          </div>
+          <div class="form-group" style="max-width: 140px;">
+            <label for="bc-copies">Copies (1–60)</label>
+            <input type="number" id="bc-copies" value="6" min="1" max="60" />
+          </div>
+          <div class="form-group" style="max-width: 140px; align-self: flex-end;">
+            <button class="btn btn-secondary btn-block" id="bc-refresh-btn">Update Preview</button>
+          </div>
+        </div>
+        <div id="barcode-print-area" class="barcode-sheet"></div>
+      </div>
+      <div class="modal-foot no-print">
+        <button class="btn btn-secondary" data-close="barcode-modal">Close</button>
+        <button class="btn btn-primary" id="bc-print-btn">🖨️ Print Stickers</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. PRINT NUSKHA JAR LABEL MODAL -->
+  <div id="nuskha-label-modal" class="modal hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head no-print">
+        <h3>📜 Print Nuskha Jar / Pouch Label</h3>
+        <button class="modal-close" data-close="nuskha-label-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="nuskha-label-print-area" class="nuskha-jar-label"></div>
+      </div>
+      <div class="modal-foot no-print">
+        <button class="btn btn-secondary" data-close="nuskha-label-modal">Close</button>
+        <button class="btn btn-primary" id="nuskha-label-print-btn">🖨️ Print Label</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. ADD / EDIT PRODUCT MODAL -->
+  <div id="product-modal" class="modal hidden no-print">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3 id="pm-title">Add Herb / Product</h3>
+        <button class="modal-close" data-close="product-modal">✕</button>
+      </div>
+      <form id="product-form" class="modal-body">
+        <input type="hidden" id="pm-id" />
+        <div class="form-grid-3">
+          <div class="form-group"><label>SKU *</label><input type="text" id="pm-sku" required /></div>
+          <div class="form-group"><label>Barcode *</label><input type="text" id="pm-barcode" required /></div>
+          <div class="form-group"><label>Rack / Jar Location</label><input type="text" id="pm-rack" placeholder="Rack A-01" /></div>
+          <div class="form-group"><label>English Name *</label><input type="text" id="pm-name" required /></div>
+          <div class="form-group"><label>Urdu Name (اردو نام)</label><input type="text" id="pm-urdu" dir="rtl" placeholder="کلونجی" /></div>
+          <div class="form-group"><label>Roman Urdu / Aliases</label><input type="text" id="pm-alias" placeholder="kalonji,kala dana" /></div>
+          <div class="form-group">
+            <label>Category</label>
+            <select id="pm-category">
+              <option>Jari Booti (Herbs)</option>
+              <option>Unani Medicines</option>
+              <option>Roghan & Oils</option>
+              <option>Dry Fruits & Nuts</option>
+              <option>Honey & Murabba</option>
+              <option>Spices & Masalay</option>
+              <option>Seeds & Tukhm</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Item Type</label>
+            <select id="pm-item-type">
+              <option value="loose_weight">loose_weight (Weighed Herbs)</option>
+              <option value="packed_unit">packed_unit (Bottles/Packs)</option>
+              <option value="liquid_ml">liquid_ml (Loose Oils/Syrups)</option>
+              <option value="tola_precious">tola_precious (Zafran/Shilajit)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Unit</label>
+            <select id="pm-unit">
+              <option value="kg">kg</option>
+              <option value="g">g</option>
+              <option value="tola">tola</option>
+              <option value="ml">ml</option>
+              <option value="liter">liter</option>
+              <option value="bottle">bottle</option>
+              <option value="pack">pack</option>
+              <option value="piece">piece</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Brand / Origin</label><input type="text" id="pm-brand" placeholder="Hamdard / Desi" /></div>
+          <div class="form-group"><label>Batch No</label><input type="text" id="pm-batch" placeholder="BCH-2026" /></div>
+          <div class="form-group"><label>Expiry Date</label><input type="date" id="pm-expiry" /></div>
+          <div class="form-group"><label>Cost Price (Rs.) *</label><input type="number" id="pm-cost" step="0.01" min="0" required /></div>
+          <div class="form-group"><label>Sale Price (Rs.) *</label><input type="number" id="pm-sale" step="0.01" min="0" required /></div>
+          <div class="form-group"><label>Tax Rate (%)</label><input type="number" id="pm-tax" step="0.1" min="0" value="0" /></div>
+          <div class="form-group"><label>Stock Qty (Decimal)</label><input type="number" id="pm-stock" step="0.001" min="0" value="0" /></div>
+          <div class="form-group"><label>Low Stock Alert</label><input type="number" id="pm-alert" step="0.01" min="0" value="1" /></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="product-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 7. ADD / EDIT NUSKHA FORMULA MODAL -->
+  <div id="nuskha-form-modal" class="modal hidden no-print">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3 id="nfm-title">New Nuskha Formula</h3>
+        <button class="modal-close" data-close="nuskha-form-modal">✕</button>
+      </div>
+      <form id="nuskha-form" class="modal-body">
+        <input type="hidden" id="nf-id" />
+        <div class="form-grid-3">
+          <div class="form-group"><label>Code *</label><input type="text" id="nf-code" placeholder="NSK-03" required /></div>
+          <div class="form-group"><label>Formula Name *</label><input type="text" id="nf-name" required /></div>
+          <div class="form-group"><label>Urdu Name</label><input type="text" id="nf-urdu" dir="rtl" /></div>
+          <div class="form-group">
+            <label>Category</label>
+            <select id="nf-category">
+              <option value="Safuf">Safuf</option>
+              <option value="Majoon">Majoon</option>
+              <option value="Kahwa">Kahwa</option>
+              <option value="Oil_Mix">Oil_Mix</option>
+              <option value="Custom">Custom</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Default Mixing/Grinding Fee (Rs.)</label><input type="number" id="nf-fee" value="100" min="0" step="10" /></div>
+          <div class="form-group"><label>Dosage / Instructions</label><input type="text" id="nf-instructions" placeholder="1 tsp with warm water" /></div>
+        </div>
+        <div class="divider-label">Herbs &amp; Quantities (in product's base unit, e.g. 0.100 kg = 100g)</div>
+        <div id="nf-items-container"></div>
+        <button type="button" class="btn btn-secondary btn-xs" id="nf-add-item-btn" style="margin-top:8px;">+ Add Ingredient</button>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="nuskha-form-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Nuskha Formula</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8. ADD SUPPLIER MODAL -->
+  <div id="supplier-modal" class="modal hidden no-print">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>Add Supplier</h3>
+        <button class="modal-close" data-close="supplier-modal">✕</button>
+      </div>
+      <form id="supplier-form" class="modal-body">
+        <div class="form-group"><label>Contact Name *</label><input type="text" id="sup-name" required /></div>
+        <div class="form-group"><label>Company / Mandi Shop</label><input type="text" id="sup-company" /></div>
+        <div class="form-group"><label>Phone</label><input type="text" id="sup-phone" /></div>
+        <div class="form-group"><label>Specialty</label><input type="text" id="sup-specialty" placeholder="Jari Booti / Unani" /></div>
+        <div class="form-group"><label>Opening Payable (Rs.)</label><input type="number" id="sup-payable" value="0" min="0" step="10" /></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="supplier-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Supplier</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 9. NEW PURCHASE ORDER MODAL -->
+  <div id="po-modal" class="modal hidden no-print">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>📦 New Purchase Order (Mandi Stock-In)</h3>
+        <button class="modal-close" data-close="po-modal">✕</button>
+      </div>
+      <form id="po-form" class="modal-body">
+        <div class="form-grid-3">
+          <div class="form-group"><label>Supplier *</label><select id="po-supplier" required></select></div>
+          <div class="form-group"><label>Destination Branch *</label><select id="po-branch" required></select></div>
+          <div class="form-group"><label>Paid Now (Rs.)</label><input type="number" id="po-paid" value="0" min="0" step="10" /></div>
+        </div>
+        <div class="form-group"><label>Note</label><input type="text" id="po-note" placeholder="Akbari Mandi invoice ref..." /></div>
+        <div class="divider-label">Items Received (Decimal Weights Supported)</div>
+        <div id="po-items-container"></div>
+        <button type="button" class="btn btn-secondary btn-xs" id="po-add-row-btn" style="margin-top:8px;">+ Add Item Row</button>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="po-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Receive Stock &amp; Save PO</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 10. ADD BRANCH MODAL -->
+  <div id="branch-modal" class="modal hidden no-print">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>Add Branch / Godown</h3>
+        <button class="modal-close" data-close="branch-modal">✕</button>
+      </div>
+      <form id="branch-form" class="modal-body">
+        <div class="form-group"><label>Branch Name *</label><input type="text" id="br-name" required /></div>
+        <div class="form-group"><label>Address</label><input type="text" id="br-address" /></div>
+        <div class="form-group"><label>Phone</label><input type="text" id="br-phone" /></div>
+        <div class="form-group"><label>Tax / NTN Number</label><input type="text" id="br-tax" /></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="branch-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Branch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 11. TRANSFER STOCK MODAL -->
+  <div id="transfer-modal" class="modal hidden no-print">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>⇄ Transfer Stock Between Branches</h3>
+        <button class="modal-close" data-close="transfer-modal">✕</button>
+      </div>
+      <form id="transfer-form" class="modal-body">
+        <div class="form-group"><label>From Branch *</label><select id="tr-from" required></select></div>
+        <div class="form-group"><label>To Branch *</label><select id="tr-to" required></select></div>
+        <div class="form-group"><label>Product *</label><select id="tr-product" required></select></div>
+        <div class="form-group"><label>Quantity (Decimal kg/tola/units) *</label><input type="number" id="tr-qty" step="0.001" min="0.001" required /></div>
+        <div class="form-group"><label>Note</label><input type="text" id="tr-note" placeholder="e.g. Refill Main Counter" /></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="transfer-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Transfer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 12. ADD CUSTOMER MODAL -->
+  <div id="customer-modal" class="modal hidden no-print">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>Add Customer / Hakeem</h3>
+        <button class="modal-close" data-close="customer-modal">✕</button>
+      </div>
+      <form id="customer-form" class="modal-body">
+        <div class="form-group"><label>Name *</label><input type="text" id="cust-name" required /></div>
+        <div class="form-group"><label>Phone (03xx...)</label><input type="text" id="cust-phone" placeholder="0300-1234567" /></div>
+        <div class="form-group"><label>Address</label><input type="text" id="cust-address" /></div>
+        <div class="form-group">
+          <label>Customer Type</label>
+          <select id="cust-type">
+            <option value="Regular">Regular</option>
+            <option value="Hakeem_Wholesale">Hakeem / Dawakhana Wholesale</option>
+            <option value="Walk-in">Walk-in</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Credit Limit (Rs.)</label><input type="number" id="cust-limit" value="10000" min="0" step="500" /></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="customer-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Customer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 13. ADD STAFF MODAL -->
+  <div id="staff-modal" class="modal hidden no-print">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>Add Staff Account</h3>
+        <button class="modal-close" data-close="staff-modal">✕</button>
+      </div>
+      <form id="staff-form" class="modal-body">
+        <div class="form-group"><label>Username *</label><input type="text" id="st-username" required /></div>
+        <div class="form-group"><label>Full Name *</label><input type="text" id="st-fullname" required /></div>
+        <div class="form-group"><label>Password *</label><input type="password" id="st-password" required /></div>
+        <div class="form-group">
+          <label>Role *</label>
+          <select id="st-role">
+            <option value="cashier">Cashier</option>
+            <option value="manager">Manager</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Assigned Branch</label><select id="st-branch"></select></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="staff-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  
+  <!-- 14. STORE SETTINGS MODAL (CUSTOM DUKAAN NAME & SLOW STOCK DAYS) -->
+  <div id="store-settings-modal" class="modal hidden no-print">
+    <div class="modal-card modal-md">
+      <div class="modal-head">
+        <h3>⚙️ Shop Name &amp; Store Settings</h3>
+        <button class="modal-close" data-close="store-settings-modal">✕</button>
+      </div>
+      <form id="store-settings-form" class="modal-body">
+        <div class="form-group">
+          <label for="ss-shop-name">Dukaan / Store Name (Appears on Receipts, Labels &amp; Reports) *</label>
+          <input type="text" id="ss-shop-name" placeholder="e.g. Al-Shifa Pansaar & Dawakhana" required />
+        </div>
+        <div class="form-group">
+          <label for="ss-shop-urdu">Dukaan Urdu Name (اردو نام)</label>
+          <input type="text" id="ss-shop-urdu" dir="rtl" placeholder="الشفاء پنسار سٹور اینڈ دواخانہ" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ss-shop-phone">Shop Phone / WhatsApp</label>
+            <input type="text" id="ss-shop-phone" placeholder="0300-1234567" />
+          </div>
+          <div class="form-group">
+            <label for="ss-slow-days">Slow Stock Alert (Days without sale)</label>
+            <input type="number" id="ss-slow-days" min="1" max="365" value="30" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="ss-shop-address">Shop Address</label>
+          <input type="text" id="ss-shop-address" placeholder="Main Bazar..." />
+        </div>
+        <div class="form-group">
+          <label for="ss-footer">Receipt Footer Message</label>
+          <input type="text" id="ss-footer" placeholder="Shukriya! Allah aapko shifa ata farmaye." />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="store-settings-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Store Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
