@@ -1,0 +1,71 @@
+name: Build Android APK (NexoraPOS)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install npm dependencies
+        run: npm install
+
+      - name: Prepare web assets (www/)
+        run: node scripts/prepare_www.js
+
+      - name: Add Capacitor Android platform & sync
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Inject android:usesCleartextTraffic="true" into AndroidManifest.xml
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q 'usesCleartextTraffic="true"' "$MANIFEST"; then
+            sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
+          fi
+          grep -n "usesCleartextTraffic" "$MANIFEST"
+
+      - name: Set custom Nexora POS launcher icon
+        run: |
+          for dir in android/app/src/main/res/mipmap-*; do
+            if [ -d "$dir" ]; then
+              cp frontend/logo.jpg "$dir/ic_launcher.png" || true
+              cp frontend/logo.jpg "$dir/ic_launcher_round.png" || true
+            fi
+          done
+
+      - name: Build Debug APK with Gradle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Rename and stage APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk NexoraPOS_Dawakhana_Edition.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexoraPOS_Dawakhana_Edition_Android_APK
+          path: NexoraPOS_Dawakhana_Edition.apk
+          if-no-files-found: error
