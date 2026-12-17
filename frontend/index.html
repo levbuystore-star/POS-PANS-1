@@ -4,46 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Nexora POS — Herbal &amp; Wellness Edition v2.6</title>
-  <link rel="icon" type="image/jpeg" href="/static/logo.jpg" />
+  <link rel="icon" type="image/png" href="/static/logo.png" />
+  <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <!-- LOGIN OVERLAY -->
-  <div id="login-overlay" class="login-overlay">
-    <div class="login-card">
-      <div class="login-brand">
-        <img src="/static/logo.jpg" alt="Nexora POS Logo" class="brand-emblem-img" />
-        <div>
-          <h1>Nexora POS</h1>
-          <p class="subtitle">Herbal &amp; Wellness Edition v2.6</p>
-        </div>
-      </div>
-      <form id="login-form">
-        <div class="form-group">
-          <label for="login-server-url">Server URL (Blank = Same Origin / PC; Android APK = http://PC-IP:8000)</label>
-          <input type="text" id="login-server-url" placeholder="e.g. http://192.168.1.10:8000" autocomplete="off" />
-        </div>
-        <div class="form-group">
-          <label for="login-username">Username</label>
-          <input type="text" id="login-username" placeholder="admin / manager / cashier" required autocomplete="username" />
-        </div>
-        <div class="form-group">
-          <label for="login-password">Password</label>
-          <input type="password" id="login-password" placeholder="Enter password" required autocomplete="current-password" />
-        </div>
-        <div id="login-error" class="error-banner hidden"></div>
-        <button type="submit" class="btn btn-primary btn-block" id="login-submit-btn">Sign In to Nexora POS</button>
-      </form>
-      <div class="login-hints">
-        <span><strong>Admin:</strong> admin / admin123</span>
-        <span><strong>Manager:</strong> manager / mgr123</span>
-        <span><strong>Cashier:</strong> cashier / cash123</span>
-      </div>
-    </div>
-  </div>
-
   <!-- MAIN APPLICATION SHELL -->
-  <div id="app-shell" class="app-shell hidden">
+  <div id="app-shell" class="app-shell">
     <header class="topbar no-print">
       <div class="topbar-left">
         <span class="brand-logo"><img src="/static/logo.jpg" alt="Nexora POS" class="topbar-logo-img" /> Nexora POS <small>v2.6</small></span>
@@ -54,22 +21,22 @@
         </div>
       </div>
       <div class="topbar-right">
-        <button class="btn btn-secondary btn-sm mgr-admin-only" id="open-store-settings-btn">⚙️ Shop Name &amp; Settings</button>
-        <span id="user-badge" class="user-badge"></span>
-        <button class="btn btn-ghost btn-sm" id="logout-btn">Logout</button>
+        <button class="btn btn-secondary btn-sm mgr-" id="open-store-settings-btn">⚙️ Shop Name &amp; Settings</button>
+        <button class="btn btn-secondary btn-sm" id="topbar-sync-btn" title="Gmail Cloud Sync">☁️ Sync: Offline</button>
       </div>
     </header>
 
     <nav class="tab-nav no-print" id="tab-nav">
-      <button class="tab-btn active" data-tab="pos" data-roles="admin,manager,cashier">⚖️ POS Billing</button>
-      <button class="tab-btn" data-tab="inventory" data-roles="admin,manager">🌿 Herbal Inventory</button>
-      <button class="tab-btn" data-tab="nuskhas" data-roles="admin,manager">📜 Formulas &amp; Blends</button>
-      <button class="tab-btn" data-tab="purchases" data-roles="admin,manager">📦 Purchases &amp; Suppliers</button>
-      <button class="tab-btn" data-tab="branches" data-roles="admin,manager">🏪 Branches &amp; Transfers</button>
-      <button class="tab-btn" data-tab="customers" data-roles="admin,manager,cashier">📒 Customers &amp; Khata</button>
-      <button class="tab-btn" data-tab="sales" data-roles="admin,manager,cashier">🧾 Sales &amp; Returns</button>
-      <button class="tab-btn" data-tab="reports" data-roles="admin,manager">📊 Reports &amp; Profit</button>
-      <button class="tab-btn" data-tab="staff" data-roles="admin">👥 Staff &amp; Roles</button>
+      <button class="tab-btn active" data-tab="pos">⚖️ POS Billing</button>
+      <button class="tab-btn" data-tab="inventory">🌿 Herbal Inventory</button>
+      <button class="tab-btn" data-tab="nuskhas">📜 Formulas &amp; Blends</button>
+      <button class="tab-btn" data-tab="purchases">📦 Purchases &amp; Suppliers</button>
+      <button class="tab-btn" data-tab="branches">🏪 Branches &amp; Transfers</button>
+      <button class="tab-btn" data-tab="customers">📒 Customers</button>
+      <button class="tab-btn" data-tab="balances">💰 Balance Due</button>
+      <button class="tab-btn" data-tab="sales">🧾 Sales &amp; Returns</button>
+      <button class="tab-btn" data-tab="reports">📊 Reports &amp; Profit</button>
+      
     </nav>
 
     <div id="toast-container" class="toast-container no-print"></div>
@@ -120,8 +87,16 @@
               <div class="cart-totals">
                 <div class="tot-line"><span>Subtotal</span><strong id="pos-subtotal">Rs. 0</strong></div>
                 <div class="tot-line"><span>Tax</span><strong id="pos-tax">Rs. 0</strong></div>
-                <div class="tot-line"><span>Grinding/Mix</span><strong id="pos-grinding-display">Rs. 0</strong></div>
-                <div class="tot-line grand"><span>Grand Total</span><strong id="pos-grand-total">Rs. 0</strong></div>
+                <div class="tot-line"><span>Grinding / Mix</span><strong id="pos-grinding-display">Rs. 0</strong></div>
+                <div class="tot-line"><span>Current Bill</span><strong id="pos-grand-total">Rs. 0</strong></div>
+                <div class="tot-line prev-bal-line hidden" id="pos-prev-bal-row">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:#fcd34d;">
+                    <input type="checkbox" id="pos-include-prev-bal" checked style="width:auto;" />
+                    Previous Balance Due
+                  </label>
+                  <strong id="pos-prev-bal-amount" style="color:#fcd34d;">Rs. 0</strong>
+                </div>
+                <div class="tot-line grand"><span>Total Payable</span><strong id="pos-total-payable">Rs. 0</strong></div>
               </div>
               <div class="payment-row">
                 <select id="pos-payment-method">
@@ -129,11 +104,15 @@
                   <option value="Card">💳 Card</option>
                   <option value="JazzCash">📱 JazzCash</option>
                   <option value="EasyPaisa">📱 EasyPaisa</option>
-                  <option value="Khata/Udhaar">📒 Khata / Udhaar</option>
+                  <option value="Credit Account">📒 Credit (Pay Later)</option>
                 </select>
-                <input type="number" id="pos-paid-amount" placeholder="Paid Rs." min="0" step="10" />
+                <input type="number" id="pos-paid-amount" placeholder="Paid Amount Rs." min="0" step="10" />
               </div>
               <div class="tot-line change-line">
+                <span>Balance Due (Remaining)</span>
+                <strong id="pos-balance-due" style="color:#f87171;">Rs. 0</strong>
+              </div>
+              <div class="tot-line change-line" style="margin-top:0;">
                 <span>Change / Return</span>
                 <strong id="pos-change-amount">Rs. 0</strong>
               </div>
@@ -152,7 +131,12 @@
             <h2>Herbal Inventory &amp; Expiry Tracker</h2>
             <p class="muted">Manage loose Jari Booti weights, Unani packed stock, rack locations, batches &amp; offline jar stickers.</p>
           </div>
-          <button class="btn btn-primary" id="open-add-product-btn">+ Add Herb / Product</button>
+          <div class="btn-group">
+            <input type="file" id="inv-excel-file-input" accept=".xlsx" class="hidden" />
+            <button class="btn btn-secondary" id="inv-import-excel-btn">📤 Import Excel (.xlsx)</button>
+            <button class="btn btn-gold" id="inv-export-excel-btn">📥 Export Products (.xlsx)</button>
+            <button class="btn btn-primary" id="open-add-product-btn">+ Add Product</button>
+          </div>
         </div>
         <div class="toolbar-row">
           <input type="text" id="inv-search-input" placeholder="Filter by Name, Botanical Name, Category, Brand, Rack..." />
@@ -258,7 +242,7 @@
             <p class="muted">Track decimal weights across Main Store and Warehouse with atomic stock transfers.</p>
           </div>
           <div class="btn-group">
-            <button class="btn btn-secondary admin-only" id="open-add-branch-btn">+ Add Branch / Warehouse</button>
+            <button class="btn btn-secondary " id="open-add-branch-btn">+ Add Branch / Warehouse</button>
             <button class="btn btn-primary" id="open-transfer-btn">⇄ Transfer Stock</button>
           </div>
         </div>
@@ -356,7 +340,7 @@
           </div>
           <div class="btn-group">
             <input type="text" id="owner-wa-phone" class="input-sm" placeholder="Owner WhatsApp (03xx...)" />
-            <button class="btn btn-success" id="wa-daily-report-btn">📲 WhatsApp Daily Report</button>
+            <button class="btn btn-success" id="wa-daily-report-btn">📲 WhatsApp Daily Report (Image)</button>
             <button class="btn btn-gold" id="export-excel-btn">📥 Export Excel (.xlsx)</button>
           </div>
         </div>
@@ -364,7 +348,7 @@
         <div class="kpi-grid" id="dashboard-kpis">
           <div class="kpi-card"><span>Total Revenue</span><strong id="kpi-revenue">Rs. 0</strong></div>
           <div class="kpi-card accent"><span>Net Profit</span><strong id="kpi-profit">Rs. 0</strong></div>
-          <div class="kpi-card warn"><span>Credit Receivable</span><strong id="kpi-khata">Rs. 0</strong></div>
+          <div class="kpi-card warn"><span>Credit Receivable</span><strong id="kpi-credit">Rs. 0</strong></div>
           <div class="kpi-card"><span>Supplier Payable</span><strong id="kpi-payable">Rs. 0</strong></div>
           <div class="kpi-card danger"><span>Low Stock Items</span><strong id="kpi-low-stock">0</strong></div>
           <div class="kpi-card warn"><span>Slow Stock Items</span><strong id="kpi-slow-stock">0</strong></div>
@@ -375,7 +359,7 @@
         <div class="panel" style="margin-top: 16px;">
           <div class="panel-head-row">
             <h3>🧮 Product-Wise Sales &amp; Profit Calculator</h3>
-            <button class="btn btn-success btn-sm" id="wa-product-report-btn">📲 WhatsApp Product Report</button>
+            <button class="btn btn-success btn-sm" id="wa-product-report-btn">📲 WhatsApp Product Report (Image)</button>
           </div>
           <div class="filter-bar">
             <input type="text" id="rep-prod-q" placeholder="Search herb or product (e.g. Black Seed, Almond Oil)..." />
@@ -535,28 +519,38 @@
         </div>
       </section>
 
-      <!-- TAB 9: STAFF & ROLES (ADMIN ONLY) -->
-      <section id="tab-staff" class="tab-pane">
+      <!-- TAB 9: DEDICATED BALANCE DUE LEDGER -->
+      <section id="tab-balances" class="tab-pane">
         <div class="section-header">
           <div>
-            <h2>Staff Accounts &amp; Role-Based Access Control</h2>
-            <p class="muted">Create Admin, Manager, or Cashier accounts and enable/disable access.</p>
+            <h2>Balance Due &amp; Receivables Ledger</h2>
+            <p class="muted">Customers with pending balances. Previous balance is automatically added to their next bill on POS.</p>
           </div>
-          <button class="btn btn-primary" id="open-add-staff-btn">+ Add Staff Account</button>
+          <div class="btn-group">
+            <button class="btn btn-success" id="wa-all-balances-img-btn">📲 Share Balance Summary Image</button>
+          </div>
+        </div>
+        <div class="kpi-grid" style="margin-bottom: 14px;">
+          <div class="kpi-card danger"><span>Total Balance Due</span><strong id="bal-kpi-total">Rs. 0</strong></div>
+          <div class="kpi-card warn"><span>Customers Owing</span><strong id="bal-kpi-count">0</strong></div>
+        </div>
+        <div class="toolbar-row">
+          <input type="text" id="bal-search-input" placeholder="Search customer name or phone..." />
         </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Username</th>
-                <th>Full Name</th>
-                <th>Role</th>
-                <th>Assigned Branch</th>
-                <th>Status</th>
-                <th>Action</th>
+                <th>Customer Name</th>
+                <th>Type</th>
+                <th>Phone</th>
+                <th>Address</th>
+                <th class="num">Credit Limit</th>
+                <th class="num">Balance Due</th>
+                <th>Actions</th>
               </tr>
             </thead>
-            <tbody id="staff-tbody"></tbody>
+            <tbody id="balances-tbody"></tbody>
           </table>
         </div>
       </section>
@@ -650,7 +644,8 @@
       </div>
       <div class="modal-foot no-print">
         <button class="btn btn-secondary" data-close="receipt-modal">Close</button>
-        <button class="btn btn-success" id="receipt-wa-btn">📲 WhatsApp Bill</button>
+        <button class="btn btn-gold" id="receipt-download-png-btn">💾 Save Image</button>
+        <button class="btn btn-success" id="receipt-wa-btn">📲 WhatsApp Bill Image</button>
         <button class="btn btn-primary" id="receipt-print-btn">🖨️ Print 80mm</button>
       </div>
     </div>
@@ -909,7 +904,7 @@
           <label>Customer Type</label>
           <select id="cust-type">
             <option value="Regular">Regular</option>
-            <option value="Hakeem_Wholesale">Clinic / Wholesale</option>
+            <option value="Clinic_Wholesale">Clinic / Wholesale</option>
             <option value="Walk-in">Walk-in</option>
           </select>
         </div>
@@ -922,35 +917,6 @@
     </div>
   </div>
 
-  <!-- 13. ADD STAFF MODAL -->
-  <div id="staff-modal" class="modal hidden no-print">
-    <div class="modal-card modal-sm">
-      <div class="modal-head">
-        <h3>Add Staff Account</h3>
-        <button class="modal-close" data-close="staff-modal">✕</button>
-      </div>
-      <form id="staff-form" class="modal-body">
-        <div class="form-group"><label>Username *</label><input type="text" id="st-username" required /></div>
-        <div class="form-group"><label>Full Name *</label><input type="text" id="st-fullname" required /></div>
-        <div class="form-group"><label>Password *</label><input type="password" id="st-password" required /></div>
-        <div class="form-group">
-          <label>Role *</label>
-          <select id="st-role">
-            <option value="cashier">Cashier</option>
-            <option value="manager">Manager</option>
-            <option value="admin">Admin</option>
-          </select>
-        </div>
-        <div class="form-group"><label>Assigned Branch</label><select id="st-branch"></select></div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-secondary" data-close="staff-modal">Cancel</button>
-          <button type="submit" class="btn btn-primary">Create Account</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  
   <!-- 14. STORE SETTINGS MODAL (CUSTOM DUKAAN NAME & SLOW STOCK DAYS) -->
   <div id="store-settings-modal" class="modal hidden no-print">
     <div class="modal-card modal-md">
@@ -985,6 +951,25 @@
           <label for="ss-footer">Receipt Footer Message</label>
           <input type="text" id="ss-footer" placeholder="Thank you for your business! Wishing you good health." />
         </div>
+        <div class="divider-label">☁️ Gmail &amp; Multi-Device Cloud Sync (Same Data on Mobile &amp; PC)</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ss-sync-email">Shop Gmail Account (Identifier)</label>
+            <input type="email" id="ss-sync-email" placeholder="yourshop@gmail.com" />
+          </div>
+          <div class="form-group">
+            <label for="ss-sync-url">Google Apps Script / Cloud Sync URL</label>
+            <input type="url" id="ss-sync-url" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+        </div>
+        <div class="btn-group" style="margin-bottom: 10px;">
+          <button type="button" class="btn btn-primary btn-sm" id="sync-push-btn">⬆️ Push to Gmail Cloud</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="sync-pull-btn">⬇️ Pull from Gmail Cloud</button>
+          <button type="button" class="btn btn-gold btn-sm" id="sync-export-json-btn">💾 Export Backup (.json)</button>
+          <input type="file" id="sync-import-json-input" accept=".json" class="hidden" />
+          <button type="button" class="btn btn-secondary btn-sm" id="sync-import-json-btn">📂 Restore Backup (.json)</button>
+        </div>
+        <div class="muted" id="ss-last-synced" style="margin-bottom:8px;">Last synced: Never</div>
         <div class="modal-foot">
           <button type="button" class="btn btn-secondary" data-close="store-settings-modal">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Store Settings</button>

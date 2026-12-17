@@ -3,13 +3,12 @@ import secrets
 from datetime import datetime
 from typing import Dict, Iterable, Optional
 
-from fastapi import Depends, HTTPException, Header, status
+from fastapi import Depends, Header
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend.models import AuditLog, User
 
-# In-memory Bearer token session store: token -> {"user_id": int, "created_at": datetime}
 ACTIVE_SESSIONS: Dict[str, dict] = {}
 
 
@@ -44,32 +43,27 @@ def get_current_user(
     authorization: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
 ) -> User:
+    # Seamless single-owner mode: no login popup required.
+    # If a valid token is sent, use that user; otherwise return the default owner account.
     token = extract_bearer_token(authorization)
-    if not token or token not in ACTIVE_SESSIONS:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired session token. Please log in again.",
-        )
-    session_info = ACTIVE_SESSIONS[token]
-    user = db.query(User).filter(User.id == session_info["user_id"]).first()
-    if not user or not user.is_active:
-        ACTIVE_SESSIONS.pop(token, None)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account is inactive or no longer exists.",
-        )
-    return user
+    if token and token in ACTIVE_SESSIONS:
+        user = db.query(User).filter(User.id == ACTIVE_SESSIONS[token]["user_id"]).first()
+        if user and user.is_active:
+            return user
+
+    owner = db.query(User).filter(User.role == "admin").order_by(User.id.asc()).first()
+    if owner:
+        return owner
+    first_user = db.query(User).order_by(User.id.asc()).first()
+    if first_user:
+        return first_user
+    # Fallback transient object if DB somehow has no users yet
+    return User(id=1, username="owner", full_name="Store Owner", role="admin", is_active=True)
 
 
 def require_roles(allowed_roles: Iterable[str]):
-    allowed = set(allowed_roles)
-
+    # All features unlocked in single-owner mode (no Admin/Manager/Staff restriction).
     def _checker(user: User = Depends(get_current_user)) -> User:
-        if user.role not in allowed:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Access denied. Required role: {', '.join(sorted(allowed))}.",
-            )
         return user
 
     return _checker

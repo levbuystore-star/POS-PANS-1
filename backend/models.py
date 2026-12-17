@@ -205,7 +205,9 @@ class Sale(Base):
     grand_total = Column(Float, default=0.0)
     total_cost = Column(Float, default=0.0)
     payment_method = Column(String(40), default="Cash")
+    previous_balance = Column(Float, default=0.0)
     paid_amount = Column(Float, default=0.0)
+    balance_due = Column(Float, default=0.0)
     change_amount = Column(Float, default=0.0)
     status = Column(String(24), default="completed")  # completed / returned
     note = Column(Text, default="")
@@ -266,4 +268,7 @@ class StoreSetting(Base):
     shop_phone = Column(String(60), default="")
     receipt_footer = Column(String(255), default="Shukriya! Allah aapko shifa ata farmaye.")
     slow_stock_days = Column(Integer, default=30)
+    sync_email = Column(String(160), default="")
+    sync_cloud_url = Column(String(500), default="")
+    last_synced_at = Column(String(40), default="")
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

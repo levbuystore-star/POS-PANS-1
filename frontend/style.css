@@ -709,3 +709,11 @@ input:focus, select:focus, textarea:focus {
   font-size: 12px;
   font-weight: 700;
 }
+
+.prev-bal-line {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px dashed rgba(245, 158, 11, 0.45);
+  padding: 5px 8px;
+  border-radius: 6px;
+  margin: 4px 0;
+}

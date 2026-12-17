@@ -6,11 +6,11 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from sqlalchemy import func
@@ -244,7 +244,9 @@ def serialize_sale(sale: Sale, role: str) -> dict:
         "grand_total": round(float(sale.grand_total or 0.0), 2),
         "total_cost": None if role == "cashier" else round(float(sale.total_cost or 0.0), 2),
         "payment_method": sale.payment_method,
+        "previous_balance": round(float(sale.previous_balance or 0.0), 2),
         "paid_amount": round(float(sale.paid_amount or 0.0), 2),
+        "balance_due": round(float(sale.balance_due or 0.0), 2),
         "change_amount": round(float(sale.change_amount or 0.0), 2),
         "status": sale.status,
         "note": sale.note or "",
@@ -388,6 +390,9 @@ def get_settings(user: User = Depends(get_current_user), db: Session = Depends(g
         "shop_phone": s.shop_phone or "",
         "receipt_footer": s.receipt_footer or "",
         "slow_stock_days": int(s.slow_stock_days or 30),
+        "sync_email": s.sync_email or "",
+        "sync_cloud_url": s.sync_cloud_url or "",
+        "last_synced_at": s.last_synced_at or "",
     }
 
 
@@ -411,6 +416,9 @@ def update_settings(
         "shop_phone": s.shop_phone or "",
         "receipt_footer": s.receipt_footer or "",
         "slow_stock_days": int(s.slow_stock_days or 30),
+        "sync_email": s.sync_email or "",
+        "sync_cloud_url": s.sync_cloud_url or "",
+        "last_synced_at": s.last_synced_at or "",
     }
 
 # ---------------------------------------------------------------------------
@@ -1273,24 +1281,28 @@ def create_sale(
     grand_total = round(max(0.0, subtotal + sale.grinding_mixing_fee + tax_total - sale.discount), 2)
     paid_amount = round(max(0.0, float(payload.paid_amount or 0.0)), 2)
 
-    if sale.payment_method.lower().startswith("khata"):
-        if paid_amount < grand_total and customer:
-            unpaid = round(grand_total - paid_amount, 2)
-            customer.khata_balance = round(float(customer.khata_balance) + unpaid, 2)
-        change_amount = round(max(0.0, paid_amount - grand_total), 2)
-    else:
-        if paid_amount == 0.0:
-            paid_amount = grand_total
-        elif paid_amount < grand_total and customer and customer.name != "Walk-in Customer":
-            unpaid = round(grand_total - paid_amount, 2)
-            customer.khata_balance = round(float(customer.khata_balance) + unpaid, 2)
-        change_amount = round(max(0.0, paid_amount - grand_total), 2)
+    prev_bal = 0.0
+    if payload.include_previous_balance and customer and customer.name != "Walk-in Customer":
+        prev_bal = round(max(0.0, float(customer.khata_balance or 0.0)), 2)
+
+    total_payable = round(grand_total + prev_bal, 2)
+    if payload.paid_amount == 0.0 and not sale.payment_method.lower().startswith(("khata", "credit")):
+        # If user didn't type anything on a Cash/Card/Wallet bill, assume full payment
+        paid_amount = total_payable
+
+    new_balance_due = round(max(0.0, total_payable - paid_amount), 2)
+    change_amount = round(max(0.0, paid_amount - total_payable), 2)
+
+    if customer and customer.name != "Walk-in Customer":
+        customer.khata_balance = new_balance_due
 
     sale.subtotal = subtotal
     sale.tax_total = tax_total
     sale.grand_total = grand_total
+    sale.previous_balance = prev_bal
     sale.total_cost = round(total_cost, 2)
     sale.paid_amount = paid_amount
+    sale.balance_due = new_balance_due
     sale.change_amount = change_amount
 
     db.commit()
@@ -1702,7 +1714,7 @@ def export_excel(
         ("Total Cost of Goods (Rs.)", dash["total_cost"]),
         ("Total Expenses (Rs.)", dash["total_expenses"]),
         ("Net Profit (Rs.)", dash["net_profit"]),
-        ("Customer Khata Receivable (Rs.)", dash["customer_khata_receivable"]),
+        ("Total Balance Due Receivable (Rs.)", dash["customer_khata_receivable"]),
         ("Supplier Payable (Rs.)", dash["supplier_payable"]),
         ("Low Stock Items Count", dash["low_stock_count"]),
         ("Expiring / Expired Items Count", dash["expiring_count"]),
@@ -1826,8 +1838,8 @@ def export_excel(
     auto_width(ws_exp)
 
     # Sheet 5: Customers_Khata
-    ws_cust = wb.create_sheet("Customers_Khata")
-    style_sheet(ws_cust, ["Name", "Type", "Phone", "Address", "Credit Limit (Rs.)", "Khata Balance (Rs.)"])
+    ws_cust = wb.create_sheet("Balance_Due")
+    style_sheet(ws_cust, ["Name", "Type", "Phone", "Address", "Credit Limit (Rs.)", "Balance Due (Rs.)"])
     for c in db.query(Customer).order_by(Customer.khata_balance.desc()).all():
         ws_cust.append(
             [c.name, c.customer_type, c.phone or "", c.address or "", round(float(c.credit_limit), 2), round(float(c.khata_balance), 2)]
@@ -1852,6 +1864,269 @@ def export_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+
+# ---------------------------------------------------------------------------
+# 9B. BULK EXCEL PRODUCT IMPORT & EXPORT
+# ---------------------------------------------------------------------------
+@app.get("/api/products/export/excel")
+def export_products_excel(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Products"
+    header_fill = PatternFill(start_color="0F5132", end_color="0F5132", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF", size=11)
+    headers = [
+        "SKU", "Barcode", "Name", "Botanical_Name", "Aliases", "Category",
+        "Item_Type", "Unit", "Rack_Location", "Brand_Or_Origin", "Batch_No",
+        "Expiry_Date", "Cost_Price", "Sale_Price", "Tax_Rate", "Stock_Qty", "Low_Stock_Alert",
+    ]
+    ws.append(headers)
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center")
+
+    for p in db.query(Product).filter(Product.is_active == True).order_by(Product.name.asc()).all():
+        ws.append([
+            p.sku, p.barcode, p.name, p.urdu_name or "", p.alias_names or "", p.category,
+            p.item_type, p.unit, p.rack_location or "", p.brand_or_origin or "", p.batch_no or "",
+            p.expiry_date or "", round(float(p.cost_price), 2), round(float(p.sale_price), 2),
+            round(float(p.tax_rate), 2), round(float(p.stock_qty), 4), round(float(p.low_stock_alert), 4),
+        ])
+
+    for col in ws.columns:
+        col_letter = get_column_letter(col[0].column)
+        max_len = max((len(str(c.value or "")) for c in col), default=12)
+        ws.column_dimensions[col_letter].width = min(max(max_len + 3, 12), 36)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    log_audit(db, user.username, "EXPORT_PRODUCTS_EXCEL", "Exported products workbook for editing/import.")
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="NexoraPOS_Products_Template.xlsx"'},
+    )
+
+
+@app.post("/api/products/import/excel")
+async def import_products_excel(
+    file: UploadFile = File(...),
+    branch_id: Optional[int] = Query(default=None),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    content = await file.read()
+    try:
+        wb = load_workbook(io.BytesIO(content), data_only=True)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid Excel (.xlsx) file: {exc}")
+
+    ws = wb.active
+    rows = list(ws.iter_rows(values_only=True))
+    if len(rows) < 2:
+        raise HTTPException(status_code=400, detail="Excel file has no product rows.")
+
+    headers = [str(h or "").strip().lower() for h in rows[0]]
+    def col_val(r, key, default=""):
+        if key in headers:
+            idx = headers.index(key)
+            if idx < len(r) and r[idx] is not None:
+                return r[idx]
+        return default
+
+    branches = db.query(Branch).order_by(Branch.id.asc()).all()
+    target_branch_id = branch_id or (branches[0].id if branches else None)
+
+    imported = 0
+    updated = 0
+    errors = []
+
+    for row_num, r in enumerate(rows[1:], start=2):
+        name = str(col_val(r, "name", "")).strip()
+        if not name:
+            continue
+        sku = str(col_val(r, "sku", f"SKU-{row_num}-{int(datetime.utcnow().timestamp()) % 10000}")).strip()
+        barcode = str(col_val(r, "barcode", f"8961{row_num:04d}{int(datetime.utcnow().timestamp()) % 10000:04d}")).strip()
+
+        try:
+            cost_price = float(col_val(r, "cost_price", 0) or 0)
+            sale_price = float(col_val(r, "sale_price", 0) or 0)
+            tax_rate = float(col_val(r, "tax_rate", 0) or 0)
+            stock_qty = float(col_val(r, "stock_qty", 0) or 0)
+            low_alert = float(col_val(r, "low_stock_alert", 1) or 1)
+        except ValueError as exc:
+            errors.append(f"Row {row_num} ({name}): invalid numeric value ({exc}).")
+            continue
+
+        existing = db.query(Product).filter((Product.sku == sku) | (Product.barcode == barcode)).first()
+        if existing:
+            existing.name = name
+            existing.urdu_name = str(col_val(r, "botanical_name", col_val(r, "urdu_name", existing.urdu_name or ""))).strip()
+            existing.alias_names = str(col_val(r, "aliases", existing.alias_names or "")).strip()
+            existing.category = str(col_val(r, "category", existing.category)).strip() or existing.category
+            existing.item_type = str(col_val(r, "item_type", existing.item_type)).strip() or existing.item_type
+            existing.unit = str(col_val(r, "unit", existing.unit)).strip() or existing.unit
+            existing.rack_location = str(col_val(r, "rack_location", existing.rack_location or "")).strip()
+            existing.brand_or_origin = str(col_val(r, "brand_or_origin", existing.brand_or_origin or "")).strip()
+            existing.batch_no = str(col_val(r, "batch_no", existing.batch_no or "")).strip()
+            existing.expiry_date = str(col_val(r, "expiry_date", existing.expiry_date or "")).strip()[:10]
+            existing.cost_price = round(cost_price, 2)
+            existing.sale_price = round(sale_price, 2)
+            existing.tax_rate = round(tax_rate, 2)
+            existing.low_stock_alert = round(low_alert, 4)
+            existing.is_active = True
+            if target_branch_id and stock_qty > 0:
+                bs = get_or_create_branch_stock(db, target_branch_id, existing.id)
+                bs.stock_qty = round(stock_qty, 4)
+                sync_product_total_stock(db, existing)
+            updated += 1
+        else:
+            prod = Product(
+                sku=sku,
+                barcode=barcode,
+                name=name,
+                urdu_name=str(col_val(r, "botanical_name", col_val(r, "urdu_name", ""))).strip(),
+                alias_names=str(col_val(r, "aliases", "")).strip(),
+                category=str(col_val(r, "category", "Jari Booti (Herbs)")).strip() or "Jari Booti (Herbs)",
+                item_type=str(col_val(r, "item_type", "loose_weight")).strip() or "loose_weight",
+                unit=str(col_val(r, "unit", "kg")).strip() or "kg",
+                rack_location=str(col_val(r, "rack_location", "")).strip(),
+                brand_or_origin=str(col_val(r, "brand_or_origin", "")).strip(),
+                batch_no=str(col_val(r, "batch_no", "")).strip(),
+                expiry_date=str(col_val(r, "expiry_date", "")).strip()[:10],
+                cost_price=round(cost_price, 2),
+                sale_price=round(sale_price, 2),
+                tax_rate=round(tax_rate, 2),
+                stock_qty=round(stock_qty, 4),
+                low_stock_alert=round(low_alert, 4),
+                is_active=True,
+            )
+            db.add(prod)
+            db.flush()
+            for b in branches:
+                qty = round(stock_qty, 4) if b.id == target_branch_id else 0.0
+                db.add(BranchStock(branch_id=b.id, product_id=prod.id, stock_qty=qty))
+            imported += 1
+
+    db.commit()
+    log_audit(db, user.username, "IMPORT_PRODUCTS_EXCEL", f"Imported {imported} new, updated {updated} products from Excel.")
+    return {"imported": imported, "updated": updated, "errors": errors}
+
+
+# ---------------------------------------------------------------------------
+# 9C. GMAIL / MULTI-DEVICE CLOUD SYNC SNAPSHOT (JSON EXPORT & RESTORE)
+# ---------------------------------------------------------------------------
+@app.get("/api/sync/export")
+def export_sync_snapshot(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    s = get_store_settings_row(db)
+    s.last_synced_at = datetime.utcnow().isoformat()
+    db.commit()
+    return {
+        "app": "Nexora POS",
+        "version": "3.0",
+        "exported_at": s.last_synced_at,
+        "sync_email": s.sync_email or "",
+        "settings": {
+            "shop_name": s.shop_name,
+            "shop_urdu_name": s.shop_urdu_name or "",
+            "shop_address": s.shop_address or "",
+            "shop_phone": s.shop_phone or "",
+            "receipt_footer": s.receipt_footer or "",
+            "slow_stock_days": int(s.slow_stock_days or 30),
+        },
+        "products": [
+            {
+                "sku": p.sku, "barcode": p.barcode, "name": p.name, "urdu_name": p.urdu_name or "",
+                "alias_names": p.alias_names or "", "category": p.category, "item_type": p.item_type,
+                "unit": p.unit, "rack_location": p.rack_location or "", "brand_or_origin": p.brand_or_origin or "",
+                "batch_no": p.batch_no or "", "expiry_date": p.expiry_date or "",
+                "cost_price": float(p.cost_price or 0), "sale_price": float(p.sale_price or 0),
+                "tax_rate": float(p.tax_rate or 0), "stock_qty": float(p.stock_qty or 0),
+                "low_stock_alert": float(p.low_stock_alert or 0), "is_active": bool(p.is_active),
+            }
+            for p in db.query(Product).all()
+        ],
+        "customers": [
+            {
+                "name": c.name, "phone": c.phone or "", "address": c.address or "",
+                "customer_type": c.customer_type, "credit_limit": float(c.credit_limit or 0),
+                "khata_balance": float(c.khata_balance or 0),
+            }
+            for c in db.query(Customer).all()
+        ],
+        "suppliers": [
+            {
+                "name": sup.name, "company": sup.company or "", "phone": sup.phone or "",
+                "specialty": sup.specialty or "", "payable_balance": float(sup.payable_balance or 0),
+            }
+            for sup in db.query(Supplier).all()
+        ],
+        "expenses": [
+            {"category": e.category, "amount": float(e.amount or 0), "note": e.note or ""}
+            for e in db.query(Expense).all()
+        ],
+    }
+
+
+@app.post("/api/sync/import")
+def import_sync_snapshot(payload: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    s = get_store_settings_row(db)
+    if "settings" in payload and isinstance(payload["settings"], dict):
+        st = payload["settings"]
+        s.shop_name = st.get("shop_name", s.shop_name)
+        s.shop_urdu_name = st.get("shop_urdu_name", s.shop_urdu_name)
+        s.shop_address = st.get("shop_address", s.shop_address)
+        s.shop_phone = st.get("shop_phone", s.shop_phone)
+        s.receipt_footer = st.get("receipt_footer", s.receipt_footer)
+        s.slow_stock_days = int(st.get("slow_stock_days", s.slow_stock_days or 30))
+
+    branches = db.query(Branch).order_by(Branch.id.asc()).all()
+    main_b = branches[0] if branches else None
+    p_count = 0
+    for pd in payload.get("products", []):
+        sku = pd.get("sku")
+        if not sku:
+            continue
+        existing = db.query(Product).filter(Product.sku == sku).first()
+        if existing:
+            for k in ("name", "urdu_name", "alias_names", "category", "item_type", "unit", "rack_location", "brand_or_origin", "batch_no", "expiry_date", "cost_price", "sale_price", "tax_rate", "stock_qty", "low_stock_alert", "is_active"):
+                if k in pd:
+                    setattr(existing, k, pd[k])
+        else:
+            np = Product(**{k: pd[k] for k in ("sku", "barcode", "name", "urdu_name", "alias_names", "category", "item_type", "unit", "rack_location", "brand_or_origin", "batch_no", "expiry_date", "cost_price", "sale_price", "tax_rate", "stock_qty", "low_stock_alert", "is_active") if k in pd})
+            db.add(np)
+            db.flush()
+            if main_b:
+                db.add(BranchStock(branch_id=main_b.id, product_id=np.id, stock_qty=float(pd.get("stock_qty", 0))))
+        p_count += 1
+
+    c_count = 0
+    for cd in payload.get("customers", []):
+        name = cd.get("name")
+        if not name:
+            continue
+        existing = db.query(Customer).filter(Customer.name == name).first()
+        if existing:
+            existing.phone = cd.get("phone", existing.phone)
+            existing.address = cd.get("address", existing.address)
+            existing.credit_limit = float(cd.get("credit_limit", existing.credit_limit))
+            existing.khata_balance = float(cd.get("khata_balance", existing.khata_balance))
+        else:
+            db.add(Customer(name=name, phone=cd.get("phone", ""), address=cd.get("address", ""), customer_type=cd.get("customer_type", "Regular"), credit_limit=float(cd.get("credit_limit", 0)), khata_balance=float(cd.get("khata_balance", 0))))
+        c_count += 1
+
+    s.last_synced_at = datetime.utcnow().isoformat()
+    db.commit()
+    log_audit(db, user.username, "CLOUD_SYNC_IMPORT", f"Synced {p_count} products & {c_count} customers from cloud snapshot.")
+    return {"synced_products": p_count, "synced_customers": c_count, "last_synced_at": s.last_synced_at}
 
 
 @app.get("/api/audit-logs")

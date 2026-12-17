@@ -170,7 +170,8 @@
   }
 
   // -------------------- AUTH & BOOTSTRAP --------------------
-  function handleForceLogout(msg) {
+  function handleForceLogout(_msg) { return; }
+  function _unusedLogoutOld() {
     state.token = "";
     state.user = null;
     localStorage.removeItem("pansaar_token");
@@ -182,7 +183,8 @@
     }
   }
 
-  function applyRolePermissions() {
+  function applyRolePermissions() { switchTab("pos"); }
+  function _unusedPermsOld() {
     const role = state.user?.role || "cashier";
     $("user-badge").textContent = `${state.user.full_name} (${role.toUpperCase()})`;
 
@@ -204,7 +206,6 @@
   async function bootstrapApp() {
     try {
       state.user = await api("/api/auth/me");
-      $("login-overlay").classList.add("hidden");
       $("app-shell").classList.remove("hidden");
       applyRolePermissions();
 
@@ -236,7 +237,17 @@
     const s = state.settings || {};
     const name = s.shop_name || "Main Herbal Store & Apothecary";
     if ($("topbar-shop-name")) $("topbar-shop-name").textContent = `🏪 ${name}`;
-    document.title = `${name} — Nexora POS v2.6`;
+    document.title = `${name} — Nexora POS v3.0`;
+    const syncBtn = $("topbar-sync-btn");
+    if (syncBtn) {
+      syncBtn.textContent = s.sync_email ? `☁️ ${s.sync_email}` : "☁️ Gmail Sync";
+    }
+    const lastEl = $("ss-last-synced");
+    if (lastEl) {
+      lastEl.textContent = s.last_synced_at
+        ? `Last synced: ${new Date(s.last_synced_at).toLocaleString()}`
+        : "Last synced: Never";
+    }
   }
 
   function openStoreSettingsModal() {
@@ -247,6 +258,8 @@
     $("ss-shop-phone").value = s.shop_phone || "";
     $("ss-footer").value = s.receipt_footer || "";
     $("ss-slow-days").value = String(s.slow_stock_days || 30);
+    if ($("ss-sync-email")) $("ss-sync-email").value = s.sync_email || "";
+    if ($("ss-sync-url")) $("ss-sync-url").value = s.sync_cloud_url || "";
     openModal("store-settings-modal");
   }
 
@@ -335,6 +348,8 @@
       loadBranchesAndTransfers();
     } else if (tabName === "customers") {
       loadCustomers().then(renderCustomersTable);
+    } else if (tabName === "balances") {
+      loadCustomers().then(renderBalancesTable);
     } else if (tabName === "sales") {
       loadSales();
     } else if (tabName === "reports") {
@@ -574,15 +589,35 @@
     const discount = Math.max(0, parseFloat($("pos-discount").value) || 0);
     const grand = Math.max(0, subtotal + grinding + tax - discount);
 
+    const selCustId = Number($("pos-customer-select").value);
+    const selCust = state.customers.find((c) => c.id === selCustId);
+    const hasPrev = selCust && selCust.name !== "Walk-in Customer" && Number(selCust.khata_balance || 0) > 0;
+    const prevRow = $("pos-prev-bal-row");
+    const incPrev = $("pos-include-prev-bal") ? $("pos-include-prev-bal").checked : true;
+    const prevBal = hasPrev ? Number(selCust.khata_balance || 0) : 0;
+
+    if (prevRow) {
+      prevRow.classList.toggle("hidden", !hasPrev);
+      $("pos-prev-bal-amount").textContent = fmtRs(prevBal);
+    }
+
+    const totalPayable = grand + (incPrev ? prevBal : 0);
+
     $("pos-subtotal").textContent = fmtRs(subtotal);
     $("pos-tax").textContent = fmtRs(tax);
     $("pos-grinding-display").textContent = fmtRs(grinding);
     $("pos-grand-total").textContent = fmtRs(grand);
+    if ($("pos-total-payable")) $("pos-total-payable").textContent = fmtRs(totalPayable);
 
-    const paid = parseFloat($("pos-paid-amount").value);
-    const change = !isNaN(paid) && paid > grand ? paid - grand : 0;
+    const paidRaw = $("pos-paid-amount").value;
+    const method = $("pos-payment-method").value;
+    const paid = paidRaw === "" ? (method.startsWith("Credit") ? 0 : totalPayable) : Math.max(0, parseFloat(paidRaw) || 0);
+    const balanceDue = Math.max(0, totalPayable - paid);
+    const change = Math.max(0, paid - totalPayable);
+
+    if ($("pos-balance-due")) $("pos-balance-due").textContent = fmtRs(balanceDue);
     $("pos-change-amount").textContent = fmtRs(change);
-    return { subtotal, tax, grinding, discount, grand };
+    return { subtotal, tax, grinding, discount, grand, prevBal: incPrev ? prevBal : 0, totalPayable, paid, balanceDue };
   }
 
   async function completeCheckout() {
@@ -593,7 +628,8 @@
     const { grinding, discount, grand } = recalcCartTotals();
     const method = $("pos-payment-method").value;
     const paidRaw = $("pos-paid-amount").value;
-    const paid = paidRaw === "" ? (method.startsWith("Khata") ? 0 : grand) : parseFloat(paidRaw) || 0;
+    const { totalPayable } = recalcCartTotals();
+    const paid = paidRaw === "" ? (method.startsWith("Credit") ? 0 : totalPayable) : parseFloat(paidRaw) || 0;
 
     try {
       const sale = await api("/api/sales", {
@@ -605,6 +641,7 @@
           discount,
           payment_method: method,
           paid_amount: paid,
+          include_previous_balance: $("pos-include-prev-bal") ? $("pos-include-prev-bal").checked : true,
           note: $("pos-note").value.trim(),
           items: state.cart.map((c) => ({
             product_id: c.product_id,
@@ -666,8 +703,11 @@
         ${sale.grinding_mixing_fee > 0 ? `<tr><td>Grinding / Mixing</td><td class="r-num">${fmtRs(sale.grinding_mixing_fee)}</td></tr>` : ""}
         ${sale.tax_total > 0 ? `<tr><td>Tax</td><td class="r-num">${fmtRs(sale.tax_total)}</td></tr>` : ""}
         ${sale.discount > 0 ? `<tr><td>Discount</td><td class="r-num">-${fmtRs(sale.discount)}</td></tr>` : ""}
-        <tr><td><strong>GRAND TOTAL</strong></td><td class="r-num"><strong>${fmtRs(sale.grand_total)}</strong></td></tr>
+        <tr><td><strong>CURRENT BILL</strong></td><td class="r-num"><strong>${fmtRs(sale.grand_total)}</strong></td></tr>
+        ${sale.previous_balance > 0 ? `<tr><td>Previous Balance Due</td><td class="r-num">${fmtRs(sale.previous_balance)}</td></tr>` : ""}
+        ${sale.previous_balance > 0 ? `<tr><td><strong>TOTAL PAYABLE</strong></td><td class="r-num"><strong>${fmtRs(sale.grand_total + sale.previous_balance)}</strong></td></tr>` : ""}
         <tr><td>Paid (${esc(sale.payment_method)})</td><td class="r-num">${fmtRs(sale.paid_amount)}</td></tr>
+        ${sale.balance_due > 0 ? `<tr><td><strong>BALANCE DUE</strong></td><td class="r-num"><strong>${fmtRs(sale.balance_due)}</strong></td></tr>` : ""}
         ${sale.change_amount > 0 ? `<tr><td>Change Return</td><td class="r-num">${fmtRs(sale.change_amount)}</td></tr>` : ""}
       </table>
       ${sale.note ? `<hr /><div><strong>Dosage / Note:</strong> ${esc(sale.note)}</div>` : ""}
@@ -677,9 +717,14 @@
     openModal("receipt-modal");
   }
 
-  function shareReceiptWhatsApp() {
+  function shareReceiptWhatsApp(downloadOnly = false) {
     const s = state.activeReceiptSale;
     if (!s) return;
+    const canvas = buildReceiptCanvas(s);
+    shareCanvasAsWhatsAppImage(canvas, `${s.invoice_no}.png`, downloadOnly === true);
+    return;
+  }
+  function _unusedWaText() {
     const lines = [
       `🏪 *${state.settings.shop_name || s.branch_name || "Nexora POS"}*`,
       `Invoice: *${s.invoice_no}*`,
@@ -1153,6 +1198,181 @@
       .join("");
   }
 
+
+  // -------------------- CANVAS PNG IMAGE GENERATOR FOR WHATSAPP --------------------
+  function buildReportCanvas(title, subtitle, lines, footer) {
+    const width = 760;
+    const pad = 34;
+    const lineH = 30;
+    const height = Math.max(360, 175 + lines.length * lineH + 75);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+
+    // Dark emerald branded card background
+    const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+    bgGrad.addColorStop(0, "#0b1713");
+    bgGrad.addColorStop(1, "#0f241d");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Outer border
+    ctx.strokeStyle = "#10b981";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(12, 12, width - 24, height - 24);
+
+    // Header bar
+    ctx.fillStyle = "#10b981";
+    ctx.fillRect(28, 28, width - 56, 86);
+    ctx.fillStyle = "#041c13";
+    ctx.font = "bold 28px Segoe UI, Arial, sans-serif";
+    ctx.fillText(title, pad + 14, 68);
+    ctx.font = "16px Segoe UI, Arial, sans-serif";
+    ctx.fillText(subtitle, pad + 14, 96);
+
+    // Lines
+    let y = 152;
+    lines.forEach((ln) => {
+      if (ln.type === "divider") {
+        ctx.strokeStyle = "rgba(167, 243, 208, 0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(pad, y - 10);
+        ctx.lineTo(width - pad, y - 10);
+        ctx.stroke();
+        y += 12;
+        return;
+      }
+      ctx.font = ln.bold ? "bold 20px Segoe UI, Arial, sans-serif" : "18px Segoe UI, Arial, sans-serif";
+      ctx.fillStyle = ln.color || (ln.bold ? "#ffffff" : "#d1fae5");
+      ctx.fillText(String(ln.left || ""), pad, y);
+      if (ln.right !== undefined && ln.right !== "") {
+        ctx.textAlign = "right";
+        ctx.fillStyle = ln.rightColor || ln.color || (ln.bold ? "#fcd34d" : "#a7f3d0");
+        ctx.fillText(String(ln.right), width - pad, y);
+        ctx.textAlign = "left";
+      }
+      y += lineH;
+    });
+
+    // Footer
+    ctx.fillStyle = "#8fa99e";
+    ctx.font = "14px Segoe UI, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(footer || "Powered by Nexora POS v3.0", width / 2, height - 30);
+    ctx.textAlign = "left";
+    return canvas;
+  }
+
+  async function shareCanvasAsWhatsAppImage(canvas, filename, downloadOnly = false) {
+    return new Promise((resolve) => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return resolve();
+        const file = new File([blob], filename, { type: "image/png" });
+
+        if (!downloadOnly && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: filename.replace(/\.png$/i, ""),
+            });
+            toast("Image shared! Choose WhatsApp from the share menu.");
+            return resolve();
+          } catch (_) {
+            // Fall through to download
+          }
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        toast(
+          downloadOnly
+            ? `Saved image: ${filename}`
+            : `Image downloaded (${filename}). Attach it directly in WhatsApp!`
+        );
+        resolve();
+      }, "image/png");
+    });
+  }
+
+  function buildReceiptCanvas(sale) {
+    const shop = state.settings.shop_name || sale.branch_name || "Nexora POS";
+    const lines = [
+      { left: `Invoice: ${sale.invoice_no}`, right: new Date(sale.created_at || Date.now()).toLocaleDateString(), bold: true },
+      { left: `Customer: ${sale.customer_name || "Walk-in"}`, right: sale.payment_method },
+      { type: "divider" },
+    ];
+    (sale.items || []).forEach((it) => {
+      lines.push({ left: `${it.product_name} (${it.unit_label})`, right: fmtRs(it.line_total) });
+    });
+    lines.push({ type: "divider" });
+    lines.push({ left: "Subtotal", right: fmtRs(sale.subtotal) });
+    if (sale.grinding_mixing_fee > 0) lines.push({ left: "Grinding / Mixing Fee", right: fmtRs(sale.grinding_mixing_fee) });
+    if (sale.discount > 0) lines.push({ left: "Discount", right: `-${fmtRs(sale.discount)}` });
+    lines.push({ left: "Current Bill", right: fmtRs(sale.grand_total), bold: true });
+    if (sale.previous_balance > 0) {
+      lines.push({ left: "Previous Balance Due", right: fmtRs(sale.previous_balance), color: "#fcd34d" });
+      lines.push({ left: "Total Payable", right: fmtRs(sale.grand_total + sale.previous_balance), bold: true });
+    }
+    lines.push({ left: "Paid Amount", right: fmtRs(sale.paid_amount), color: "#4ade80", bold: true });
+    if (sale.balance_due > 0) {
+      lines.push({ left: "BALANCE DUE (Remaining)", right: fmtRs(sale.balance_due), color: "#f87171", rightColor: "#f87171", bold: true });
+    }
+    if (sale.change_amount > 0) {
+      lines.push({ left: "Change Return", right: fmtRs(sale.change_amount) });
+    }
+    return buildReportCanvas(
+      shop,
+      `${state.settings.shop_address || ""}  ${state.settings.shop_phone ? "• " + state.settings.shop_phone : ""}`.trim() || "Official Customer Invoice",
+      lines,
+      state.settings.receipt_footer || "Thank you for your business!"
+    );
+  }
+
+  // -------------------- DEDICATED BALANCE DUE LEDGER --------------------
+  function renderBalancesTable() {
+    const q = ($("bal-search-input")?.value || "").trim().toLowerCase();
+    const owing = state.customers.filter((c) => {
+      if (Number(c.khata_balance || 0) <= 0) return false;
+      if (!q) return true;
+      return `${c.name} ${c.phone} ${c.address}`.toLowerCase().includes(q);
+    });
+    const totalDue = owing.reduce((acc, c) => acc + Number(c.khata_balance || 0), 0);
+    if ($("bal-kpi-total")) $("bal-kpi-total").textContent = fmtRs(totalDue);
+    if ($("bal-kpi-count")) $("bal-kpi-count").textContent = String(owing.length);
+
+    $("balances-tbody").innerHTML = owing.length
+      ? owing
+          .map(
+            (c) => `
+          <tr>
+            <td><strong>${esc(c.name)}</strong></td>
+            <td><span class="status-pill pill-gold">${esc(c.customer_type)}</span></td>
+            <td>${esc(c.phone || "—")}</td>
+            <td>${esc(c.address || "—")}</td>
+            <td class="num">${fmtRs(c.credit_limit)}</td>
+            <td class="num badge-red"><strong>${fmtRs(c.khata_balance)}</strong></td>
+            <td>
+              <div class="btn-group">
+                <button class="btn btn-primary btn-xs" data-bal-pay="${c.id}">Receive Payment</button>
+                <button class="btn btn-secondary btn-xs" data-bal-bill="${c.id}">🧾 New Bill (+Bal)</button>
+                <button class="btn btn-success btn-xs" data-bal-wa-img="${c.id}">📲 Reminder Image</button>
+              </div>
+            </td>
+          </tr>`
+          )
+          .join("")
+      : `<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">All customer accounts are settled! No pending balances.</td></tr>`;
+  }
+
   // -------------------- TAB 7: SALES & RETURNS --------------------
   function renderSalesTable() {
     const canReturn = state.user && ["admin", "manager"].includes(state.user.role);
@@ -1366,6 +1586,8 @@
             shop_phone: $("ss-shop-phone").value.trim(),
             receipt_footer: $("ss-footer").value.trim(),
             slow_stock_days: parseInt($("ss-slow-days").value, 10) || 30,
+            sync_email: $("ss-sync-email")?.value.trim() || "",
+            sync_cloud_url: $("ss-sync-url")?.value.trim() || "",
           }),
         });
         applyStoreSettingsUI();
@@ -1377,8 +1599,8 @@
     });
 
     // Login form
-    $("login-server-url").value = state.serverUrl;
-    $("login-form").addEventListener("submit", async (e) => {
+    if ($("login-server-url")) $("login-server-url").value = state.serverUrl;
+    $("login-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       $("login-error").classList.add("hidden");
       const rawUrl = $("login-server-url").value.trim().replace(/\/+$/, "");
@@ -1404,7 +1626,7 @@
     });
 
     // Logout
-    $("logout-btn").addEventListener("click", async () => {
+    $("logout-btn")?.addEventListener("click", async () => {
       try {
         await api("/api/auth/logout", { method: "POST" });
       } catch (_) {}
@@ -1915,39 +2137,49 @@
     $("wa-daily-report-btn").addEventListener("click", () => {
       const d = state.dashboard;
       if (!d) return;
-      const phone = $("owner-wa-phone").value.trim();
-      localStorage.setItem("pansaar_owner_wa", phone);
-      const msg = [
-        `🌿 *Nexora POS Daily Report*`,
+      const canvas = buildReportCanvas(
+        `${state.settings.shop_name || "Nexora POS"} — Daily Report`,
         `Date: ${new Date().toLocaleDateString()}`,
-        `Today Bills: ${d.today_bills}`,
-        `Today Revenue: *${fmtRs(d.today_revenue)}*`,
-        `Today Expenses: ${fmtRs(d.today_expenses)}`,
-        `Today Net Profit: *${fmtRs(d.today_profit)}*`,
-        `--------------------`,
-        `Total Khata Receivable: ${fmtRs(d.customer_khata_receivable)}`,
-        `Total Supplier Payable: ${fmtRs(d.supplier_payable)}`,
-        `Low Stock Alerts: ${d.low_stock_count} | Expiring/Expired: ${d.expiring_count}`,
-      ].join("\n");
-      openWhatsApp(phone, msg);
+        [
+          { left: "Today Completed Bills", right: String(d.today_bills) },
+          { left: "Today Revenue", right: fmtRs(d.today_revenue), bold: true },
+          { left: "Today Expenses", right: fmtRs(d.today_expenses) },
+          { left: "Today Net Profit", right: fmtRs(d.today_profit), color: "#4ade80", rightColor: "#4ade80", bold: true },
+          { type: "divider" },
+          { left: "Total Revenue (All Time)", right: fmtRs(d.total_revenue) },
+          { left: "Net Profit (All Time)", right: fmtRs(d.net_profit), color: "#4ade80", rightColor: "#4ade80" },
+          { left: "Total Balance Due (Receivable)", right: fmtRs(d.customer_khata_receivable), color: "#fcd34d" },
+          { left: "Supplier Payable", right: fmtRs(d.supplier_payable) },
+          { type: "divider" },
+          { left: "Low Stock Alerts", right: String(d.low_stock_count) },
+          { left: "Slow Stock Alerts", right: String(d.slow_stock_count || 0) },
+          { left: "Expiring / Expired Batches", right: String(d.expiring_count), color: "#f87171" },
+        ],
+        "Generated by Nexora POS v3.0"
+      );
+      shareCanvasAsWhatsAppImage(canvas, `NexoraPOS_Daily_Report_${new Date().toISOString().slice(0, 10)}.png`);
     });
 
     $("wa-product-report-btn").addEventListener("click", () => {
       const rep = state.lastProdReport;
       if (!rep) return;
-      const phone = $("owner-wa-phone").value.trim();
       const lines = [
-        `🌿 *Nexora POS Product-Wise Profit Report*`,
-        `Period: ${rep.period.toUpperCase()}${rep.query ? ` | Filter: "${rep.query}"` : ""}`,
-        `Total Sales: *${fmtRs(rep.totals.total_sales)}*`,
-        `Total Cost: ${fmtRs(rep.totals.total_cost)}`,
-        `Exact Profit: *${fmtRs(rep.totals.total_profit)}* (${rep.totals.margin_pct}%)`,
-        `--------------------`,
-        ...rep.products.slice(0, 12).map(
-          (p) => `• ${p.name}: ${fmtQty(p.qty_sold)} ${p.unit} | Sales ${fmtRs(p.total_sales)} | Profit *${fmtRs(p.profit)}* (${p.margin_pct}%)`
-        ),
+        { left: "Total Sales", right: fmtRs(rep.totals.total_sales), bold: true },
+        { left: "Total Cost", right: fmtRs(rep.totals.total_cost) },
+        { left: "Exact Profit", right: `${fmtRs(rep.totals.total_profit)} (${rep.totals.margin_pct}%)`, color: "#4ade80", rightColor: "#4ade80", bold: true },
+        { type: "divider" },
+        ...rep.products.slice(0, 12).map((p) => ({
+          left: `${p.name} (${fmtQty(p.qty_sold)} ${p.unit})`,
+          right: `Profit: ${fmtRs(p.profit)}`,
+        })),
       ];
-      openWhatsApp(phone, lines.join("\n"));
+      const canvas = buildReportCanvas(
+        `${state.settings.shop_name || "Nexora POS"} — Profit Report`,
+        `Period: ${rep.period.toUpperCase()}`,
+        lines,
+        "Generated by Nexora POS v3.0"
+      );
+      shareCanvasAsWhatsAppImage(canvas, `NexoraPOS_Product_Profit_${new Date().toISOString().slice(0, 10)}.png`);
     });
 
     $("expense-form").addEventListener("submit", async (e) => {
@@ -1983,11 +2215,11 @@
     });
 
     // Staff events (Admin)
-    $("open-add-staff-btn").addEventListener("click", () => {
+    $("open-add-staff-btn")?.addEventListener("click", () => {
       $("st-branch").innerHTML = state.branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("");
       openModal("staff-modal");
     });
-    $("staff-form").addEventListener("submit", async (e) => {
+    $("staff-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
         await api("/api/users", {
@@ -2009,7 +2241,7 @@
       }
     });
 
-    $("staff-tbody").addEventListener("click", async (e) => {
+    $("staff-tbody")?.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-toggle-staff]");
       if (!btn) return;
       try {
@@ -2022,13 +2254,205 @@
     });
   }
 
+
+    // Safe bindings for v3.0 features
+    const safeOn = (id, evt, fn) => { const el = $(id); if (el) el.addEventListener(evt, fn); };
+
+    safeOn("pos-customer-select", "change", recalcCartTotals);
+    safeOn("pos-include-prev-bal", "change", recalcCartTotals);
+    safeOn("pos-payment-method", "change", recalcCartTotals);
+    safeOn("receipt-download-png-btn", "click", () => shareReceiptWhatsApp(true));
+    safeOn("topbar-sync-btn", "click", openStoreSettingsModal);
+
+    // Balance Due tab events
+    safeOn("bal-search-input", "input", renderBalancesTable);
+    safeOn("balances-tbody", "click", async (e) => {
+      const pay = e.target.closest("[data-bal-pay]");
+      if (pay) {
+        const amt = parseFloat(prompt("Enter payment received (Rs.):"));
+        if (!amt || amt <= 0) return;
+        try {
+          await api(`/api/customers/${pay.dataset.balPay}/payment`, {
+            method: "POST",
+            body: JSON.stringify({ amount: amt, note: "Balance recovery" }),
+          });
+          await loadCustomers();
+          renderBalancesTable();
+          toast("Payment received and balance updated!");
+        } catch (err) {
+          toast(err.message, true);
+        }
+        return;
+      }
+      const bill = e.target.closest("[data-bal-bill]");
+      if (bill) {
+        $("pos-customer-select").value = bill.dataset.balBill;
+        if ($("pos-include-prev-bal")) $("pos-include-prev-bal").checked = true;
+        switchTab("pos");
+        recalcCartTotals();
+        toast("Customer selected with previous balance auto-included!");
+        return;
+      }
+      const waImg = e.target.closest("[data-bal-wa-img]");
+      if (waImg) {
+        const c = state.customers.find((x) => x.id === Number(waImg.dataset.balWaImg));
+        if (!c) return;
+        const canvas = buildReportCanvas(
+          `${state.settings.shop_name || "Nexora POS"}`,
+          "Payment Reminder Notice",
+          [
+            { left: "Customer Name", right: c.name, bold: true },
+            { left: "Phone", right: c.phone || "—" },
+            { left: "Address", right: c.address || "—" },
+            { type: "divider" },
+            { left: "Outstanding Balance Due", right: fmtRs(c.khata_balance), color: "#f87171", rightColor: "#f87171", bold: true },
+            { type: "divider" },
+            { left: "Kindly settle your balance at your convenience.", right: "" },
+          ],
+          state.settings.receipt_footer || "Thank you for your business!"
+        );
+        shareCanvasAsWhatsAppImage(canvas, `Balance_Reminder_${c.name.replace(/\W+/g, "_")}.png`);
+      }
+    });
+
+    safeOn("wa-all-balances-img-btn", "click", () => {
+      const owing = state.customers.filter((c) => Number(c.khata_balance || 0) > 0);
+      const total = owing.reduce((a, c) => a + Number(c.khata_balance || 0), 0);
+      const canvas = buildReportCanvas(
+        `${state.settings.shop_name || "Nexora POS"} — Balance Due`,
+        `Summary as of ${new Date().toLocaleDateString()}`,
+        [
+          { left: "Total Balance Due", right: fmtRs(total), color: "#f87171", rightColor: "#f87171", bold: true },
+          { left: "Customers Owing", right: String(owing.length) },
+          { type: "divider" },
+          ...owing.slice(0, 14).map((c) => ({ left: c.name, right: fmtRs(c.khata_balance), rightColor: "#fcd34d" })),
+        ],
+        "Generated by Nexora POS v3.0"
+      );
+      shareCanvasAsWhatsAppImage(canvas, `Balance_Due_Summary_${new Date().toISOString().slice(0, 10)}.png`);
+    });
+
+    // Excel Product Export & Import
+    safeOn("inv-export-excel-btn", "click", async () => {
+      try {
+        const res = await fetch(`${apiBase()}/api/products/export/excel`);
+        if (!res.ok) throw new Error("Export failed.");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "NexoraPOS_Products_Template.xlsx";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast("Products Excel file exported!");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    safeOn("inv-import-excel-btn", "click", () => {
+      const inp = $("inv-excel-file-input");
+      if (inp) inp.click();
+    });
+    safeOn("inv-excel-file-input", "change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await fetch(`${apiBase()}/api/products/import/excel?branch_id=${state.activeBranchId || 1}`, {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Import failed.");
+        await loadProducts();
+        renderInventoryTable();
+        renderPOSGrid();
+        toast(`Excel imported: ${data.imported} added, ${data.updated} updated!`);
+      } catch (err) {
+        toast(err.message, true);
+      }
+      e.target.value = "";
+    });
+
+    // Gmail / Cloud Sync Actions
+    safeOn("sync-export-json-btn", "click", async () => {
+      try {
+        const snap = await api("/api/sync/export");
+        const blob = new Blob([JSON.stringify(snap, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `NexoraPOS_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast("Shop backup JSON saved! Store in Google Drive to share across devices.");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    safeOn("sync-import-json-btn", "click", () => $("sync-import-json-input")?.click());
+    safeOn("sync-import-json-input", "change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const payload = JSON.parse(await file.text());
+        const res = await api("/api/sync/import", { method: "POST", body: JSON.stringify(payload) });
+        await Promise.all([loadProducts(), loadCustomers()]);
+        renderInventoryTable();
+        renderPOSGrid();
+        toast(`Restored ${res.synced_products} products & ${res.synced_customers} customers!`);
+      } catch (err) {
+        toast(err.message, true);
+      }
+      e.target.value = "";
+    });
+
+    safeOn("sync-push-btn", "click", async () => {
+      const cloudUrl = ($("ss-sync-url")?.value || "").trim();
+      const email = ($("ss-sync-email")?.value || "").trim();
+      if (!email || !cloudUrl) return toast("Enter your Gmail and Cloud Sync URL first.", true);
+      try {
+        const snap = await api("/api/sync/export");
+        snap.sync_email = email;
+        const r = await fetch(cloudUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "push", email, data: snap }),
+        });
+        if (!r.ok) throw new Error("Cloud push failed.");
+        toast(`Synced to Gmail cloud (${email})!`);
+      } catch (err) {
+        toast(`Cloud sync note: ${err.message}`, true);
+      }
+    });
+
+    safeOn("sync-pull-btn", "click", async () => {
+      const cloudUrl = ($("ss-sync-url")?.value || "").trim();
+      const email = ($("ss-sync-email")?.value || "").trim();
+      if (!email || !cloudUrl) return toast("Enter your Gmail and Cloud Sync URL first.", true);
+      try {
+        const r = await fetch(`${cloudUrl}?action=pull&email=${encodeURIComponent(email)}`);
+        const payload = await r.json();
+        const data = payload.data || payload;
+        const res = await api("/api/sync/import", { method: "POST", body: JSON.stringify(data) });
+        await Promise.all([loadProducts(), loadCustomers()]);
+        renderPOSGrid();
+        toast(`Pulled ${res.synced_products} products & ${res.synced_customers} customers from Gmail cloud!`);
+      } catch (err) {
+        toast(`Cloud pull note: ${err.message}`, true);
+      }
+    });
+
   // -------------------- INIT --------------------
   document.addEventListener("DOMContentLoaded", () => {
     bindEvents();
-    if (state.token) {
-      bootstrapApp();
-    } else {
-      $("login-overlay").classList.remove("hidden");
-    }
+    bootstrapApp();
   });
 })();

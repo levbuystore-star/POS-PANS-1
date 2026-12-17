@@ -151,6 +151,7 @@ class PurchaseCreate(BaseModel):
     supplier_id: int
     branch_id: int
     paid_amount: float = 0.0
+    include_previous_balance: bool = True
     note: str = ""
     items: List[PurchaseItemIn]
 
@@ -170,6 +171,7 @@ class SaleCreate(BaseModel):
     discount: float = 0.0
     payment_method: str = "Cash"
     paid_amount: float = 0.0
+    include_previous_balance: bool = True
     note: str = ""
     items: List[SaleItemIn]
 
@@ -187,3 +189,5 @@ class StoreSettingUpdate(BaseModel):
     shop_phone: Optional[str] = None
     receipt_footer: Optional[str] = None
     slow_stock_days: Optional[int] = Field(default=None, ge=1, le=365)
+    sync_email: Optional[str] = None
+    sync_cloud_url: Optional[str] = None
