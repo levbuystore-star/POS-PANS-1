@@ -47,14 +47,33 @@ jobs:
           fi
           grep -n "usesCleartextTraffic" "$MANIFEST"
 
-      - name: Set custom Nexora POS launcher icon
+      - name: Set custom Nexora POS outer launcher icon (all Android versions)
         run: |
-          for dir in android/app/src/main/res/mipmap-*; do
-            if [ -d "$dir" ] && [ -f "frontend/logo.png" ]; then
-              cp frontend/logo.png "$dir/ic_launcher.png" || true
-              cp frontend/logo.png "$dir/ic_launcher_round.png" || true
-            fi
-          done
+          # Remove default adaptive XML overrides so Android 8+ uses our exact logo
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          # Copy our real 512x512 PNG into every mipmap density folder
+          python3 - << 'PYEOF'
+          import os
+          from PIL import Image
+          sizes = {
+            "mipmap-mdpi": 48,
+            "mipmap-hdpi": 72,
+            "mipmap-xhdpi": 96,
+            "mipmap-xxhdpi": 144,
+            "mipmap-xxxhdpi": 192,
+          }
+          res_dir = "android/app/src/main/res"
+          im = Image.open("frontend/logo.png").convert("RGBA")
+          for folder, px in sizes.items():
+            d = os.path.join(res_dir, folder)
+            if os.path.isdir(d):
+              resized = im.resize((px, px), Image.LANCZOS)
+              resized.save(os.path.join(d, "ic_launcher.png"), "PNG")
+              resized.save(os.path.join(d, "ic_launcher_round.png"), "PNG")
+              resized.save(os.path.join(d, "ic_launcher_foreground.png"), "PNG")
+              print(f"Updated {folder} icons to {px}x{px}")
+          PYEOF
 
       - name: Build Debug APK with Gradle
         working-directory: android
