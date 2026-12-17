@@ -49,10 +49,9 @@ jobs:
 
       - name: Set custom Nexora POS outer launcher icon (all Android versions)
         run: |
-          # Remove default adaptive XML overrides so Android 8+ uses our exact logo
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-          # Copy our real 512x512 PNG into every mipmap density folder
+          python3 -m pip install --quiet pillow || pip install --quiet pillow
           python3 - << 'PYEOF'
           import os
           from PIL import Image
